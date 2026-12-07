@@ -21,6 +21,17 @@ npm run dev
 npm test
 ```
 
+## Demo with sample data
+
+```
+npm run demo
+```
+
+Opens `demo.html`: the whole app with made-up data and no Supabase
+(`src/demo/datos.ts`), to review a design change at any width. Nothing
+is saved. Add `#salir` to the URL to see the sign-in screen. The demo is
+not part of the published build.
+
 ## Publish
 
 Every push to `main` runs `.github/workflows/publicar.yml`, which tests,
