@@ -423,9 +423,9 @@ export function lineaDeDiferencia(c: ComparacionDePlanes, deudas: number): strin
   const ahorro = o.interesTotal - r.interesTotal
   if (meses > 0) {
     const antes = meses === 1 ? '1 mes antes' : `${meses} meses antes`
-    return ahorro > 0 ? `${nr}: ${antes} y ${millones(ahorro)} menos` : `${nr}: ${antes}`
+    return ahorro > 0 ? `${nr}: ${antes} y ahorras ${millones(ahorro)} en intereses` : `${nr}: ${antes}`
   }
-  if (ahorro > 0) return `${nr}: el mismo mes y ${millones(ahorro)} menos`
+  if (ahorro > 0) return `${nr}: el mismo mes y ahorras ${millones(ahorro)} en intereses`
   return 'Las dos dan lo mismo con tus deudas de hoy.'
 }
 

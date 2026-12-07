@@ -172,7 +172,7 @@ describe('the movements of the month', () => {
     expect(within(lista).getByText('Ningún movimiento coincide.')).toBeInTheDocument()
   })
 
-  it('shows the note as the title and the merchant below, as the phone does', async () => {
+  it('shows the merchant as the title and the note below, so the list reads at a glance', async () => {
     const m = movimientos()
     m.cargar = vi.fn(async (): Promise<DatosDeMovimientos> => ({
       ...datos,
@@ -184,14 +184,18 @@ describe('the movements of the month', () => {
       movimientos: [
         { id: 'n1', tipo: 'expense', monto: 12580, fecha: '2026-10-20T15:00:00Z', cuentaId: 'efe', categoriaId: 'aseo', rubroId: 'hogar', comercio: 'Uber', nota: 'Charquito - Apartamento' },
         { id: 'n2', tipo: 'expense', monto: 23000, fecha: '2026-10-19T15:00:00Z', cuentaId: 'efe', categoriaId: 'alm-g', rubroId: 'hogar', comercio: null, nota: null },
+        { id: 'n3', tipo: 'expense', monto: 8000, fecha: '2026-10-18T15:00:00Z', cuentaId: 'efe', categoriaId: 'aseo', rubroId: 'hogar', comercio: null, nota: 'Jabón' },
       ],
     }))
     montar(m)
 
     const lista = await screen.findByRole('region', { name: 'Movimientos de octubre' })
-    const [conNota, sinNada] = await within(lista).findAllByRole('listitem')
-    expect(conNota.querySelector('.fila-titulo')).toHaveTextContent(/^Charquito - Apartamento$/)
-    expect(conNota.querySelector('.fila-detalle')).toHaveTextContent(/^Uber · Mercado › Aseo · Hogar · Efectivo$/)
+    const [conNota, sinNada, soloNota] = await within(lista).findAllByRole('listitem')
+    expect(conNota.querySelector('.fila-titulo')).toHaveTextContent(/^Uber$/)
+    expect(conNota.querySelector('.fila-detalle')).toHaveTextContent(/^Charquito - Apartamento · Mercado › Aseo · Hogar · Efectivo$/)
+    // Without a merchant the note is the title.
+    expect(soloNota.querySelector('.fila-titulo')).toHaveTextContent(/^Jabón$/)
+    expect(soloNota.querySelector('.fila-detalle')).toHaveTextContent(/^Mercado › Aseo · Hogar · Efectivo$/)
     // Without merchant or note the title is the category, never the «General» filler.
     expect(sinNada.querySelector('.fila-titulo')).toHaveTextContent(/^Almuerzos$/)
     expect(sinNada.querySelector('.fila-detalle')).toHaveTextContent(/^Hogar · Efectivo$/)

@@ -166,6 +166,17 @@ describe('a card', () => {
     ).toBe(true)
   })
 
+  it('paid, it shows what was paid after the cut, not a $0 minimum', () => {
+    const [v] = delMes({
+      tarjetas: [tarjeta({ extracto })],
+      pagosATarjetas: [{ haciaCuentaId: 'bbva', dia: '2026-11-10', monto: 900_000 }],
+    })
+    expect(v).toMatchObject({ pagado: true, monto: 900_000, detalle: null })
+    // Marked paid on the phone with no payment seen: the statement total.
+    const [marcado] = delMes({ tarjetas: [tarjeta({ extracto: { ...extracto, pagado: true } })] })
+    expect(marcado).toMatchObject({ pagado: true, monto: 900_000, detalle: null })
+  })
+
   it('falls back to the statement payment when the statement has no minimum', () => {
     const [v] = delMes({ tarjetas: [tarjeta({ extracto: { ...extracto, minimo: 0 } })] })
     expect(v).toMatchObject({ monto: 900_000, total: 900_000, detalle: 'pago del extracto' })

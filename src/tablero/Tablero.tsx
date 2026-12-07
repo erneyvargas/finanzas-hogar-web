@@ -377,6 +377,9 @@ export function Tablero({
     const t = e.target
     if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
     if (enPanel !== undefined || enCuentas !== undefined || enRegla !== undefined || factura !== null || viendoFactura !== null || e.ctrlKey || e.metaKey || e.altKey) return
+    // On a tab the arrows move between tabs; Por vencer and Deudas have no month to change.
+    if (t instanceof HTMLElement && t.getAttribute('role') === 'tab') return
+    if (!usaMes) return
     if (e.key === 'ArrowLeft') setMes(moverMes(mes, -1))
     else if (e.key === 'ArrowRight' && mes < hoy) setMes(moverMes(mes, 1))
   }
@@ -432,6 +435,8 @@ export function Tablero({
   const verCuentas = pestana === 'cuentas'
   const verPorVencer = pestana === 'porvencer'
   const verDeudas = pestana === 'deudas'
+  /** Por vencer and Deudas count from today: the month selector would change nothing there. */
+  const usaMes = !verPorVencer && !verDeudas
   // The plan loads when its tab opens (and again on every visit, keeping
   // the last plan on screen meanwhile): nothing else needs it.
   useEffect(() => {
@@ -452,12 +457,27 @@ export function Tablero({
   }, [deudas, verDeudas, recarga])
   const esqueletoDelPlan = useCargaVisible(!!deudas && !errorDelPlan && !datosDelPlan)
   /** The badge: unpaid bills due in the next 30 days. */
+  /** The tabs pattern: one Tab stop, and ←, →, Inicio and Fin move between tabs. */
+  const moverEntrePestanas = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const i = pestanas.findIndex((p) => p.id === pestana)
+    const destino =
+      e.key === 'ArrowRight' ? (i + 1) % pestanas.length
+      : e.key === 'ArrowLeft' ? (i - 1 + pestanas.length) % pestanas.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? pestanas.length - 1
+      : null
+    if (destino === null) return
+    e.preventDefault()
+    elegirPestana(pestanas[destino].id)
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[destino]?.focus()
+  }
   const porPagar = datosPorVencer ? porPagarEn30Dias(vencimientos(datosPorVencer, diaDeHoy), diaDeHoy).length : 0
 
   return (
     <div className={`marco ${enPanel !== undefined || enCuentas !== undefined || enRegla !== undefined ? 'con-panel' : ''}`}>
       <header className="barra">
         <span className="marca-texto">Finanzas del hogar</span>
+        {usaMes && (
         <nav className="selector-mes" aria-label="Mes">
           <button className="flecha" aria-label="Mes anterior" onClick={() => setMes(moverMes(mes, -1))}>
             ‹
@@ -476,6 +496,7 @@ export function Tablero({
             ›
           </button>
         </nav>
+        )}
         {verCuentas && (
           <span className="apagado saldos-de-hoy">
             Saldos al {Number(diaDeHoy.slice(8))} de {nombreDelMes(diaDeHoy.slice(0, 7))}
@@ -494,17 +515,18 @@ export function Tablero({
         {(pestanas.length > 1 || movimientos || verCuentas) && (
           <div className="fila-de-pestanas">
             {pestanas.length > 1 && (
-              <div className="pestanas" role="tablist" aria-label="Vista">
+              <div className="pestanas" role="tablist" aria-label="Vista" onKeyDown={moverEntrePestanas}>
                 {pestanas.map((p) => (
                   <button
                     key={p.id}
                     role="tab"
                     className="pestana"
                     aria-selected={pestana === p.id}
+                    tabIndex={pestana === p.id ? 0 : -1}
                     onClick={() => elegirPestana(p.id)}
                   >
                     {p.nombre}
-                    {p.id === 'porvencer' && porPagar > 0 && <span className="insignia">{porPagar}</span>}
+                    {p.id === 'porvencer' && porPagar > 0 && <span className="insignia-de-pestana">{porPagar}</span>}
                   </button>
                 ))}
               </div>
@@ -873,19 +895,19 @@ function Contenido({
           <>
             <p className="nota">Disponible hoy</p>
             <p className="grande num">{disponible < 0 ? `−${dinero(-disponible)}` : dinero(disponible)}</p>
-            <p className="nota">
-              Entró <b className="num">{dinero(r.ingresos)}</b> este mes
-            </p>
+            <p className="nota">Lo que hay hoy en efectivo, débito y billeteras.</p>
           </>
         ) : (
           <p className="grande num">{dinero(r.ingresos)}</p>
         )}
-        <p className="nota">
-          {quedan >= 0 ? 'Te quedan ' : 'Gastaste de más '}
-          <b className={`num ${quedan < 0 ? 'sube' : ''}`}>{dinero(Math.abs(quedan))}</b>
-          {quedan >= 0 ? despuesDe(abonos, ahorrado) : ' sobre lo que entró'}
-        </p>
+        {/* The month's sum, once: what came in, what left, what is left. */}
         <dl className="desglose-ingresos num">
+          {disponible != null && (
+            <div>
+              <dt>Entró este mes</dt>
+              <dd>{dinero(r.ingresos)}</dd>
+            </div>
+          )}
           <div>
             <dt>Gastos</dt>
             <dd>{dinero(r.gastado)}</dd>
@@ -902,8 +924,8 @@ function Contenido({
               <dd>{ahorrado < 0 ? `−${dinero(-ahorrado)}` : dinero(ahorrado)}</dd>
             </div>
           )}
-          <div className="queda">
-            <dt>{quedan >= 0 ? 'Queda' : 'Falta'}</dt>
+          <div className={`queda ${quedan < 0 ? 'falta' : ''}`}>
+            <dt>{quedan >= 0 ? 'Te queda' : 'Gastaste de más'}</dt>
             <dd>{dinero(Math.abs(quedan))}</dd>
           </div>
         </dl>
@@ -918,7 +940,7 @@ function Contenido({
       />
 
       <section className="tarjeta completa" aria-labelledby="t-matriz">
-        <h2 id="t-matriz">Categorías por persona</h2>
+        <h2 id="t-matriz">Categorías por rubro</h2>
         {r.matriz.length === 0 ? (
           <p className="nota">Sin gastos este mes.</p>
         ) : (
@@ -996,7 +1018,7 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
   const corto = (v: number) => (v >= 1e6 ? `${v / 1e6}M` : v >= 1e3 ? `${v / 1e3}k` : `${v}`)
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por persona">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por rubro">
       {lineas.map((v) => (
         <g key={v}>
           <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--regla)" />
@@ -1037,10 +1059,3 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
   )
 }
 
-/** The tail of «Te quedan $X …»: what was taken from the income. */
-function despuesDe(abonos: number, ahorrado: number) {
-  if (abonos > 0 && ahorrado !== 0) return ' después de gastos, abonos a deudas y ahorros'
-  if (abonos > 0) return ' después de gastos y abonos a deudas'
-  if (ahorrado !== 0) return ' después de gastos y ahorros'
-  return ' después de los gastos'
-}

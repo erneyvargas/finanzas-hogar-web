@@ -145,16 +145,18 @@ export function ListaDeMovimientos({
       const sinPersona = partes.slice(persona ? 1 : 0)
       // «General» is the schema's filler leaf, never a name to show.
       const hoja = [...partes].reverse().find((p) => p !== 'General') ?? partes[partes.length - 1]
-      // As the phone: the note is the title and the merchant goes below.
+      // The merchant leads, so the list reads at a glance; the note goes
+      // below. Without a merchant the note, then the category, is the title.
       const nota = m.nota?.trim() || null
-      const titulo = nota || m.comercio || hoja
+      const comercio = m.comercio?.trim() || null
+      const titulo = comercio || nota || hoja
       // Without "General", a level that repeats the one above, or the title itself.
       const camino = sinPersona
         .filter((p, i) => p !== 'General' && p !== sinPersona[i - 1] && p !== titulo)
         .join(' › ')
       const cuenta = cuentas.get(m.cuentaId)
       const nombreCuenta = cuenta?.nombre ?? 'Cuenta'
-      const detalle = [nota ? m.comercio : null, camino, persona, nombreCuenta].filter(Boolean).join(' · ')
+      const detalle = [comercio && nota ? nota : null, camino, persona, nombreCuenta].filter(Boolean).join(' · ')
       return {
         fila: m,
         titulo,

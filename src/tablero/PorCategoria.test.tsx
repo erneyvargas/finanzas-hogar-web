@@ -88,8 +88,8 @@ describe('the Por rubro card', () => {
     const hogar = within(t).getByRole('button', { name: /^Hogar/ })
     expect(hogar).toHaveTextContent('$40.000')
     expect(hogar).toHaveTextContent('77 %')
-    expect(hogar).toHaveTextContent('↑ 100 % vs septiembre')
-    expect(within(t).getByRole('button', { name: /^Erney/ })).toHaveTextContent('Sin gasto en septiembre')
+    expect(hogar).toHaveTextContent('↑ 100 % vs 1–28 sep')
+    expect(within(t).getByRole('button', { name: /^Erney/ })).toHaveTextContent('Sin gasto en 1–28 sep')
     expect(within(t).queryByRole('button', { name: /^Mercado/ })).toBeNull()
     expect(within(t).getByRole('img', { name: 'Gasto por rubro de octubre' })).toBeInTheDocument()
     expect(within(t).getByText('2 rubros')).toBeInTheDocument()
@@ -114,8 +114,8 @@ describe('the Por rubro card', () => {
   })
 
   // The user's words: «quiero quitar este y que al darle click me filtre» the
-  // «Categorías por persona» table. The card no longer lists movements.
-  it('choosing a rubro filters the Categorías por persona table to it; tapping again clears it', async () => {
+  // «Categorías por rubro» table. The card no longer lists movements.
+  it('choosing a rubro filters the Categorías por rubro table to it; tapping again clears it', async () => {
     montar()
     const t = await tarjeta()
     const tabla = await screen.findByRole('table')
@@ -157,13 +157,13 @@ describe('the Por rubro card', () => {
     expect(within(t).getByRole('button', { name: /^Erney/ })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('Añadir gasto opens the panel searching the chosen rubro, and Deshacer deletes what was saved', async () => {
+  it('+ Registrar gasto opens the panel searching the chosen rubro, and Deshacer deletes what was saved', async () => {
     const m = montar()
     const t = await tarjeta()
-    await waitFor(() => expect(within(t).getByRole('button', { name: 'Añadir gasto' })).toBeEnabled())
+    await waitFor(() => expect(within(t).getByRole('button', { name: '+ Registrar gasto' })).toBeEnabled())
     await userEvent.click(within(t).getByRole('button', { name: /^Hogar/ }))
 
-    await userEvent.click(within(t).getByRole('button', { name: 'Añadir gasto' }))
+    await userEvent.click(within(t).getByRole('button', { name: '+ Gasto en Hogar' }))
     const panel = screen.getByRole('dialog')
     const selector = within(panel).getByRole('region', { name: 'Todas las categorías' })
     expect(within(selector).getByRole('searchbox', { name: 'Buscar categoría' })).toHaveValue('Hogar')
@@ -185,9 +185,9 @@ describe('the Por rubro card', () => {
   it('a rubro with a single subcategory comes already chosen', async () => {
     montar()
     const t = await tarjeta()
-    await waitFor(() => expect(within(t).getByRole('button', { name: 'Añadir gasto' })).toBeEnabled())
+    await waitFor(() => expect(within(t).getByRole('button', { name: '+ Registrar gasto' })).toBeEnabled())
     await userEvent.click(within(t).getByRole('button', { name: /^Erney/ }))
-    await userEvent.click(within(t).getByRole('button', { name: 'Añadir gasto' }))
+    await userEvent.click(within(t).getByRole('button', { name: '+ Gasto en Erney' }))
 
     const panel = screen.getByRole('dialog')
     expect(within(panel).getByRole('button', { name: 'Casino, de Erney' })).toHaveAttribute('aria-pressed', 'true')

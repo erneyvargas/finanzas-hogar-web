@@ -130,6 +130,10 @@ export function FiltrosDelMes({
           <i className="muestra-elegido" />
           elegido
         </span>
+        <span>
+          <i className="muestra-festivo">8</i>
+          festivo
+        </span>
       </p>
 
       <div className="titulo-filtro">

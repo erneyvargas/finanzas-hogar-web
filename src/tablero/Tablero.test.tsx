@@ -80,7 +80,7 @@ describe('the month dashboard', () => {
     const ingresos = await screen.findByRole('region', { name: 'Ingresos del mes' })
     expect(screen.queryByRole('region', { name: 'Por persona' })).toBeNull()
     expect(within(ingresos).getByText('$100.000')).toBeInTheDocument()
-    expect(ingresos).toHaveTextContent('Te quedan $72.000 después de los gastos')
+    expect(ingresos).toHaveTextContent('Te queda$72.000')
   })
 
   // The user's words: «el ttoltip debe mostrar es el nombre del rubro».
@@ -111,7 +111,7 @@ describe('the month dashboard', () => {
     }
     montar(conAbono)
     const ingresos = await screen.findByRole('region', { name: 'Ingresos del mes' })
-    expect(ingresos).toHaveTextContent('Te quedan $42.000 después de gastos y abonos a deudas')
+    expect(ingresos).toHaveTextContent('Te queda$42.000')
     expect(ingresos).toHaveTextContent('Abonos a deudas$30.000')
   })
 
@@ -143,13 +143,13 @@ describe('the month dashboard', () => {
     }
     montar(conAhorro)
     const ingresos = await screen.findByRole('region', { name: 'Ingresos del mes' })
-    expect(ingresos).toHaveTextContent('Te quedan $57.000 después de gastos y ahorros')
+    expect(ingresos).toHaveTextContent('Te queda$57.000')
     expect(ingresos).toHaveTextContent('Ahorros$15.000')
   })
 
   it('the six-month chart names the rubro of each bar piece in a tooltip on hover', async () => {
     montar(fuente())
-    const grafico = await screen.findByRole('img', { name: 'Gasto de los últimos seis meses por persona' })
+    const grafico = await screen.findByRole('img', { name: 'Gasto de los últimos seis meses por rubro' })
     expect(grafico.querySelector('title')).toBeNull()
     const textos: string[] = []
     for (const barra of grafico.querySelectorAll('rect[opacity="1"]')) {
@@ -1171,14 +1171,14 @@ describe('the «Deudas» tab (design B, «Línea de tiempo»)', () => {
     expect(extra.querySelector('.pd-monto')).toHaveTextContent('$500.000')
     expect(extra).toHaveTextContent('Lo que sobra al mes según tus últimos 3 meses: $500.000')
     expect(within(extra).getByRole('slider', { name: 'Abono extra cada mes' })).toHaveValue('500000')
-    expect(within(extra).getByRole('spinbutton', { name: 'Abono extra exacto' })).toHaveValue(500000)
+    expect(within(extra).getByRole('textbox', { name: 'Abono extra exacto' })).toHaveValue('500.000')
 
     const estrategia = screen.getByRole('region', { name: 'Estrategia' })
     const avalancha = within(estrategia).getByRole('button', { name: /Avalancha/ })
     expect(avalancha).toHaveAttribute('aria-pressed', 'true')
     expect(avalancha).toHaveTextContent('Recomendada')
     expect(within(estrategia).getByRole('button', { name: 'Bola de nieve' })).toHaveAttribute('aria-pressed', 'false')
-    expect(estrategia).toHaveTextContent('Avalancha: 5 meses antes y $18,9 M menos')
+    expect(estrategia).toHaveTextContent('Avalancha: 5 meses antes y ahorras $18,9 M en intereses')
   })
 
   it('the slider and the exact field move the date; «Usar el calculado» brings the surplus back', async () => {
@@ -1189,7 +1189,7 @@ describe('the «Deudas» tab (design B, «Línea de tiempo»)', () => {
     expect(within(extra).getByText('$2.000.000')).toBeInTheDocument()
     expect(window.localStorage.getItem('plan-de-deudas-extra')).toBe('2000000')
 
-    const campo = within(extra).getByRole('spinbutton', { name: 'Abono extra exacto' })
+    const campo = within(extra).getByRole('textbox', { name: 'Abono extra exacto' })
     await userEvent.clear(campo)
     await userEvent.type(campo, '0')
     await waitFor(() => expect(within(extra).getByText('$0')).toBeInTheDocument())
@@ -1203,7 +1203,7 @@ describe('the «Deudas» tab (design B, «Línea de tiempo»)', () => {
   it('an extra that cannot close every debt says so', async () => {
     await montarPlan(plan([{ ...deuda('Terraza', 2800000, 0.03), capitaliza: true }]))
     const extra = screen.getByRole('region', { name: 'Abono extra cada mes' })
-    const campo = within(extra).getByRole('spinbutton', { name: 'Abono extra exacto' })
+    const campo = within(extra).getByRole('textbox', { name: 'Abono extra exacto' })
     await userEvent.clear(campo)
     await userEvent.type(campo, '0')
     await waitFor(() => expect(screen.getByRole('region', { name: 'Sin deudas en' })).toHaveTextContent('Con este abono no se cierran todas las deudas'))

@@ -564,7 +564,7 @@ export function Panel({
               </button>
             )}
             {corrigiendo && (
-              <button type="button" className="secundario" disabled={guardando} onClick={() => setBorrando(true)}>
+              <button type="button" className="secundario borrar-movimiento" disabled={guardando} onClick={() => setBorrando(true)}>
                 Borrar
               </button>
             )}

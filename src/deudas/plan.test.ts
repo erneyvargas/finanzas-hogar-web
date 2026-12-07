@@ -329,7 +329,7 @@ describe('texts', () => {
   })
 
   it('the comparison line speaks of the recommended one', () => {
-    expect(lineaDeDiferencia(comparar(referencia, 500000), 10)).toBe('Avalancha: 5 meses antes y $18,9 M menos')
+    expect(lineaDeDiferencia(comparar(referencia, 500000), 10)).toBe('Avalancha: 5 meses antes y ahorras $18,9 M en intereses')
     expect(lineaDeDiferencia(comparar([deuda('Única', 1000, 0.01, 100)], 0), 1)).toBe('Con una sola deuda, las dos dan lo mismo.')
   })
 

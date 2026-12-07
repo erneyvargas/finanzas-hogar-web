@@ -78,7 +78,18 @@ describe('BarraDeSemanas', () => {
     const barras = Array.from(container.querySelectorAll<HTMLElement>('.cal-semanas > span'))
     expect(barras.map((b) => b.style.height)).toEqual(['25%', '4%', '100%', '50%'])
     expect(barras.map((b) => b.classList.contains('cargada'))).toEqual([false, false, true, false])
-    expect(container.querySelector('.cal-semanas')).toHaveStyle({ gridTemplateColumns: 'repeat(4, 1fr)' })
+    expect(container.querySelector('.cal-semanas')).toHaveStyle({ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' })
+  })
+
+  it('labels each bar with its days and amount when given', () => {
+    const rotulos = [
+      { dias: '1–6', monto: '$10 mil' },
+      { dias: '7–13', monto: '—' },
+    ]
+    const { container } = render(<BarraDeSemanas totales={[10, 0]} mayor={0} pie="p" rotulos={rotulos} />)
+    const r = Array.from(container.querySelectorAll('.cal-semanas-rotulos > span'))
+    expect(r.map((x) => x.textContent)).toEqual(['$10 mil1–6', '—7–13'])
+    expect(r[0]).toHaveClass('cargada')
   })
 
   it('draws every week at the floor when nothing is left', () => {

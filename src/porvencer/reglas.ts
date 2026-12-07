@@ -216,14 +216,16 @@ export function vencimientos(d: DatosDePorVencer, hoy: string): Vencimiento[] {
         const ultimo = [...pagos].sort((a, b) => (a.dia < b.dia ? 1 : -1))[0]
         // The minimum is what is due; the statement total is shown beside it.
         const conMinimo = e.minimo > 0
-        const monto = Math.max(0, (conMinimo ? e.minimo : e.saldo) - abonado)
+        const falta = Math.max(0, (conMinimo ? e.minimo : e.saldo) - abonado)
+        const pagado = e.pagado || falta <= 0
         fuera.push({
           ...tarjeta,
-          monto,
+          // Paid, it shows what was paid (or the statement, when the phone marked it), never a $0 «pago mínimo».
+          monto: pagado ? (abonado > 0 ? abonado : e.saldo) : falta,
           total: Math.max(0, e.saldo - abonado),
           fecha: e.vence,
-          detalle: conMinimo ? 'pago mínimo' : 'pago del extracto',
-          pagado: e.pagado || monto <= 0,
+          detalle: pagado ? null : conMinimo ? 'pago mínimo' : 'pago del extracto',
+          pagado,
           pagoId: ultimo?.id ?? null,
         })
       } else if (esteMes) {

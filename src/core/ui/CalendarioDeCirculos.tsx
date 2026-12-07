@@ -108,11 +108,23 @@ export function CalendarioDeCirculos({
  * How much falls in each week of the month, as bars; the heaviest one is
  * dark; heights are a share of the heaviest week, as in the mockup.
  */
-export function BarraDeSemanas({ totales, mayor, pie }: { totales: number[]; mayor: number; pie: string }) {
+export function BarraDeSemanas({
+  totales,
+  mayor,
+  pie,
+  rotulos,
+}: {
+  totales: number[]
+  mayor: number
+  pie: string
+  /** Under each bar: its days and amount (`1–6`, `$287 mil`). */
+  rotulos?: { dias: string; monto: string }[]
+}) {
   const max = Math.max(0, ...totales)
+  const columnas = { gridTemplateColumns: `repeat(${totales.length}, minmax(0, 1fr))` }
   return (
     <div className="cal-semanas-caja">
-      <div className="cal-semanas" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${totales.length}, 1fr)` }}>
+      <div className="cal-semanas" aria-hidden="true" style={columnas}>
         {totales.map((t, i) => (
           <span
             key={i}
@@ -121,6 +133,16 @@ export function BarraDeSemanas({ totales, mayor, pie }: { totales: number[]; may
           />
         ))}
       </div>
+      {rotulos && (
+        <div className="cal-semanas-rotulos num" aria-hidden="true" style={columnas}>
+          {rotulos.map((r, i) => (
+            <span key={i} className={i === mayor ? 'cargada' : undefined}>
+              <b>{r.monto}</b>
+              {r.dias}
+            </span>
+          ))}
+        </div>
+      )}
       <p className="cal-semanas-pie">{pie}</p>
     </div>
   )

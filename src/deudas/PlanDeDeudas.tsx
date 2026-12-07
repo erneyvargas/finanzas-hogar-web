@@ -146,20 +146,23 @@ export function PlanDeDeudas({ datos, mesUno }: { datos: DatosDelPlan; mesUno: s
             <b className="num pd-monto">{dinero(extra)}</b>
           </div>
           <div className="pd-exacto">
-            <input
-              type="number"
-              inputMode="numeric"
-              className="pd-campo num"
-              aria-label="Abono extra exacto"
-              min={0}
-              step={1000}
-              value={campo ?? String(extra)}
-              onChange={(e) => {
-                setCampo(e.target.value)
-                const v = Number(e.target.value)
-                if (e.target.value.trim() !== '' && Number.isFinite(v) && v >= 0) cambiarExtra(Math.round(v))
-              }}
-            />
+            {/* Written as the rest of the app writes money: «850.000», regrouped while typing. */}
+            <span className="pd-campo-caja">
+              <span aria-hidden="true">$</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="pd-campo num"
+                aria-label="Abono extra exacto"
+                value={campo ?? miles(extra)}
+                onChange={(e) => {
+                  const digitos = e.target.value.replace(/\D/g, '')
+                  setCampo(digitos === '' ? '' : miles(Number(digitos)))
+                  if (digitos !== '') cambiarExtra(Number(digitos))
+                }}
+                onBlur={() => setCampo(null)}
+              />
+            </span>
             <button className="secundario pd-calculado" disabled={propio === null} onClick={usarCalculado}>
               Usar el calculado
             </button>
@@ -271,7 +274,8 @@ function MesAMes({ r, mesUno }: { r: ResultadoDelPlan; mesUno: string }) {
     })
 
   return (
-    <section className="tarjeta pd-mes-a-mes">
+    // Closed, only the button shows: no empty card around it.
+    <section className={`pd-mes-a-mes ${visible ? 'tarjeta' : ''}`}>
       <button className="secundario pd-ver" aria-expanded={visible} aria-controls={id} onClick={() => setVisible((v) => !v)}>
         {visible ? 'Ocultar mes a mes' : 'Ver mes a mes'}
       </button>

@@ -71,12 +71,14 @@ export function PorCategoria({
   const total = grupos.reduce((s, g) => s + g.total, 0)
   const [elegido, setElegido] = useState<string | null>(null)
   const grupo = grupos.find((g) => g.id === elegido) ?? null
-  // The page narrows the «Categorías por persona» table to the chosen rubro.
+  // The page narrows the «Categorías por rubro» table to the chosen rubro.
   const idsElegidos = grupo ? grupo.ids.join('|') : null
   useEffect(() => {
     alElegirGrupo?.(idsElegidos ? idsElegidos.split('|') : null)
   }, [idsElegidos, alElegirGrupo])
-  const anterior = nombreDelMes(moverMes(mes, -1))
+  // While the month runs the comparison stops at the same day: say so («1–7 nov»), else it reads as the whole month.
+  const mesAnterior = nombreDelMes(moverMes(mes, -1))
+  const anterior = comparadoHasta ? `1–${comparadoHasta} ${mesAnterior.slice(0, 3)}` : mesAnterior
 
   // A new month starts with nothing chosen.
   const [mesVisto, setMesVisto] = useState(mes)
@@ -121,7 +123,8 @@ export function PorCategoria({
         )}
         {alAnadir && (
           <button type="button" className="secundario pc-anadir" onClick={() => alAnadir(grupo?.id ?? null)}>
-            Añadir gasto
+            {/* Says where it goes, so it does not read as a second «+ Registrar». */}
+            {grupo ? `+ Gasto en ${grupo.nombre}` : '+ Registrar gasto'}
           </button>
         )}
       </div>

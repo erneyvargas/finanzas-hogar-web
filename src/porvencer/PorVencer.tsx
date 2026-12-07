@@ -106,6 +106,10 @@ export function PorVencer({
   const diasDeLaSemana = Array.from({ length: diasDelMes(mes) }, (_, i) => i + 1).filter(
     (d) => semanaDelDia(mes, d) === semanas.mayor,
   )
+  const rotulosDeSemanas = semanas.totales.map((t, i) => {
+    const dias = Array.from({ length: diasDelMes(mes) }, (_, d) => d + 1).filter((d) => semanaDelDia(mes, d) === i)
+    return { dias: `${dias[0]}–${dias[dias.length - 1]}`, monto: t > 0 ? dineroCorto(t) : '—' }
+  })
   const pie =
     semanas.mayor < 0
       ? `No queda nada por pagar en ${nombreDelMes(mes)}`
@@ -191,7 +195,14 @@ export function PorVencer({
           alEncender={setEncendido}
           etiqueta={`Calendario de ${nombreDelMes(mes)}`}
         />
-        <BarraDeSemanas totales={semanas.totales} mayor={semanas.mayor} pie={pie} />
+        <ul className="cal-leyenda" aria-label="Qué significa cada marca">
+          <li><i className="lleno" aria-hidden="true" />Por pagar</li>
+          <li><i className="hueco" aria-hidden="true" />Pagado</li>
+          <li><i className="pronto" aria-hidden="true" />Vence pronto o vencido</li>
+          <li><i className="tamano" aria-hidden="true" />Más grande, más plata</li>
+          {festivos.size > 0 && <li><i className="festivo" aria-hidden="true">8</i>Festivo</li>}
+        </ul>
+        <BarraDeSemanas totales={semanas.totales} mayor={semanas.mayor} pie={pie} rotulos={rotulosDeSemanas} />
       </section>
 
       <section className="tarjeta" aria-labelledby="pv-lista">
@@ -253,4 +264,11 @@ export function PorVencer({
       )}
     </div>
   )
+}
+
+/** `$287 mil`, `$1,8 M`: a week's total under its bar, where a full amount does not fit. */
+function dineroCorto(n: number) {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`
+  if (n >= 1_000) return `$${Math.round(n / 1_000)} mil`
+  return dinero(n)
 }
