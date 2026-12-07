@@ -150,13 +150,13 @@ svg text { fill: var(--grafito); font-family: inherit; font-size: 12px; }
 img.cara { object-fit: cover; background: var(--papel); border: 1px solid var(--regla); }
 .marco.con-panel { padding-right: 400px; }
 .panel {
-  position: fixed; top: 0; right: 0; bottom: 0; width: 400px; overflow-y: auto; z-index: 10;
+  position: fixed; top: 0; right: 0; bottom: 0; width: 400px; overflow-y: auto; overscroll-behavior: contain; z-index: 10;
   background: var(--papel); border-left: 1px solid var(--regla); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
   padding: 18px;
 }
 .panel-cabeza { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .panel-cabeza h2 { margin: 0; font-size: 20px; }
-.panel-cuerpo { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.panel-cuerpo { display: flex; flex-direction: column; gap: 12px; flex: 1; }
 .panel { display: flex; flex-direction: column; }
 .campo { display: grid; gap: 4px; position: relative; min-width: 0; }
 .campo label, .campo legend { font-size: 13px; color: var(--grafito); font-weight: 600; padding: 0; }
@@ -166,9 +166,9 @@ fieldset.campo { border: 0; margin: 0; padding: 0; }
   background: var(--papel); color: var(--tinta); width: 100%;
 }
 .panel input:disabled { color: var(--grafito); }
-.cabecera-monto { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--regla); }
+.cabecera-monto { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--regla); }
 .cabecera-monto > label { text-align: center; font-size: 13px; color: var(--grafito); font-weight: 600; }
-.monto { display: flex; align-items: baseline; justify-content: center; gap: 4px; font-size: 44px; font-weight: 800; }
+.monto { display: flex; align-items: baseline; justify-content: center; gap: 4px; font-size: 40px; font-weight: 800; line-height: 1.1; }
 .monto.gasto { color: var(--alerta); }
 .monto.ingreso { color: var(--marca); }
 .panel .monto input {
@@ -194,7 +194,7 @@ fieldset.campo { border: 0; margin: 0; padding: 0; }
 .categoria-texto span { font-size: 13px; }
 .cambiar { font-size: 13px; font-weight: 700; color: var(--marca); }
 .dos-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.pie { position: sticky; bottom: -18px; margin: auto -18px -18px; padding: 14px 18px 18px; background: var(--papel); border-top: 1px solid var(--regla); }
+.pie { position: sticky; bottom: -18px; margin: auto -18px -18px; padding: 12px 18px 16px; background: var(--papel); border-top: 1px solid var(--regla); }
 .guardar { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; border-radius: 14px; }
 .elegida { display: flex; align-items: center; font-weight: 600; }
 .sugerencias {
@@ -228,6 +228,8 @@ button.secundario.borrar-movimiento { color: var(--alerta); border-color: color-
 @media (max-width: 900px) {
   .marco.con-panel { padding-right: 0; }
   .panel { width: 100%; }
+  /* The panel covers the page: a second scroll behind it only gets in the way. */
+  html:has(.marco.con-panel) { overflow: hidden; }
 }
 
 /* Google sign-in, above the email form. */
@@ -984,7 +986,7 @@ button.selector-cuenta-boton {
   background: var(--papel); border: 1px solid var(--regla); border-radius: 12px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
 }
 .selector-cuenta-lista input { width: 100%; margin-bottom: 6px; }
-.selector-cuenta-lista ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
+.selector-cuenta-lista ul { list-style: none; margin: 0; padding: 0; max-height: min(280px, 40vh); overflow-y: auto; overscroll-behavior: contain; }
 .selector-cuenta-lista li { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
 .selector-cuenta-lista li.activa, .selector-cuenta-lista li[role='option']:hover { background: var(--fondo); }
 .selector-cuenta-lista li[aria-selected='true'] .nombre { color: var(--marca); }
@@ -993,9 +995,9 @@ button.selector-cuenta-boton {
 
 /* The register panel's category: shortcuts plus «Más», and the picker inline below, as on the phone. */
 .campo-categoria h3.pregunta { margin: 0 0 6px; font-size: 16px; }
-.atajos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.atajos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 6px; }
 button.atajo {
-  display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 76px; padding: 6px 2px;
+  display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 68px; padding: 4px 2px;
   background: transparent; color: var(--tinta); border: 0; border-radius: 12px; font-size: 13px; font-weight: 600;
 }
 button.atajo:hover { background: var(--fondo); }
@@ -1011,15 +1013,17 @@ button.atajo[aria-pressed='true'] .medallon { box-shadow: 0 0 0 2px var(--papel)
   display: grid; gap: 10px; margin-top: 8px; padding: 12px; min-width: 0;
   border: 1px solid var(--regla); border-radius: 14px; background: var(--papel);
 }
-.pildoras { display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px; scrollbar-width: thin; }
+.pildoras { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px 2px; }
 button.pildora {
-  display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 4px 12px 4px 6px;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 4px 12px 4px 6px;
   background: transparent; color: var(--tinta); border: 1px solid var(--regla); border-radius: 999px; font-weight: 600;
 }
-button.pildora .medallon { width: 32px; height: 32px; }
+button.pildora .medallon { width: 28px; height: 28px; }
 button.pildora[aria-pressed='true'] { border: 2.5px solid var(--marca); font-weight: 700; padding: 2.5px 10.5px 2.5px 4.5px; }
+button.pildora .medallon .glifo { font-size: 16px; }
 h3.rubro-del-selector { margin: 4px 0 0; font-size: 17px; }
-.selector-lista { max-height: 50vh; overflow-y: auto; }
+/* No scroll of its own: inside the panel it would be a scroll within a scroll. */
+.selector-lista { max-height: none; overflow: visible; }
 .selector-lista ul { list-style: none; margin: 0; padding: 0; }
 button.fila-categoria, button.fila-sub {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 4px; text-align: left;
@@ -1370,4 +1374,11 @@ button.editar-regla { padding: 4px 10px; font-size: 13px; background: transparen
 }
 @media (prefers-reduced-motion: reduce) {
   .pd-pista i, .pd-abrir::before { transition: none; }
+}
+
+/* Short screens (a 768 px laptop): the register panel drops what the eye does not need, to fit without scrolling. */
+@media (max-height: 820px) {
+  .cabecera-monto > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .monto { font-size: 36px; }
+  .panel-cabeza { margin-bottom: 4px; }
 }
