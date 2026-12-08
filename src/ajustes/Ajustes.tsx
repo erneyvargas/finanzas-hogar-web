@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSesion } from '../auth/sesion'
+import { useSesion } from '../auth/contexto'
 import { aplicarTema, fotoReducida, guardarFoto, temaGuardado, type Tema } from '../core/preferencias'
 import { Avatar } from './Avatar'
 

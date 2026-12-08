@@ -1,5 +1,6 @@
 import { olvidarFotosEnCache } from '../core/fotosEnCache'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Contexto, type EstadoDeSesion } from './contexto'
 
 /** The signed-in user, as much as the screens need. */
 export interface Usuario {
@@ -32,18 +33,6 @@ export interface ClienteDeAuth {
   updateUser?(atributos: { data: Record<string, unknown> }): Promise<{ data?: { user?: unknown } | null; error: { message: string } | null }>
 }
 
-interface EstadoDeSesion {
-  /** `undefined` while the stored session is still being read. */
-  usuario: Usuario | null | undefined
-  entrar(correo: string, clave: string): Promise<string | null>
-  /** Leaves for Google and comes back signed in; a message when it cannot start. */
-  entrarConGoogle(): Promise<string | null>
-  salir(): Promise<void>
-  /** Saves the name shown in the app; a message when it cannot. Absent when the client cannot. */
-  guardarNombre?(nombre: string): Promise<string | null>
-}
-
-const Contexto = createContext<EstadoDeSesion | null>(null)
 
 function usuarioDe(sesion: unknown): Usuario | null {
   const s = sesion as { user?: { email?: string | null; user_metadata?: Record<string, unknown> } } | null
@@ -58,7 +47,7 @@ function usuarioDe(sesion: unknown): Usuario | null {
 }
 
 /** What the user reads when signing in fails, in plain words. */
-export function mensajeDeEntrada(error: string): string {
+function mensajeDeEntrada(error: string): string {
   if (/invalid login credentials/i.test(error)) return 'Correo o contraseña incorrectos.'
   if (/email not confirmed/i.test(error)) return 'Confirma tu correo antes de entrar.'
   if (/fetch|network/i.test(error)) return 'No hay conexión con el servidor. Revisa tu internet.'
@@ -133,10 +122,4 @@ export function ProveedorDeSesion({
   }
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
-}
-
-export function useSesion(): EstadoDeSesion {
-  const s = useContext(Contexto)
-  if (!s) throw new Error('useSesion needs ProveedorDeSesion above it')
-  return s
 }

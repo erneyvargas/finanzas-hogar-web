@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useCargaVisible } from '../core/cargaVisible'
 import { guardarEnLaPestana, leerDeLaPestana } from '../core/recordado'
-import { useSesion } from '../auth/sesion'
+import { useSesion } from '../auth/contexto'
 import { Avatar } from '../ajustes/Avatar'
 import { fotoGuardada } from '../core/preferencias'
 import { agregarPendiente, type Pendiente } from '../movimientos/pendientes'
