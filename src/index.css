@@ -634,6 +634,10 @@ button.registrar-flotante { display: none; }
   .con-panel .pestanas, .con-panel button.registrar-flotante { visibility: hidden; }
   /* Going down, the «+» slides away (it covered the chart); going up, it is back. */
   button.registrar-flotante { transition: transform 0.25s ease, opacity 0.25s ease; }
+  .lugar-del-flotante {
+    display: block; position: fixed; right: 16px; width: 56px; height: 56px; pointer-events: none; visibility: hidden;
+    bottom: calc(56px + 16px + env(safe-area-inset-bottom, 0px));
+  }
   button.registrar-flotante.oculto { transform: translateY(calc(100% + 32px)); opacity: 0; pointer-events: none; }
   /* Tabs: a glyph over the name, as in the phone app. */
   .icono-pestana { display: block; color: inherit; font-size: 22px; }

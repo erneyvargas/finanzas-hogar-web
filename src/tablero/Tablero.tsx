@@ -504,6 +504,37 @@ export function Tablero({
     window.addEventListener('scroll', alMover, { passive: true })
     return () => window.removeEventListener('scroll', alMover)
   }, [])
+  // It also steps aside while it would sit on a chart ([data-sin-flotante]),
+  // so no bar or week total is ever under it, even with the page at rest.
+  const [tapaGrafico, setTapaGrafico] = useState(false)
+  const lugarDelFlotante = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    let cuadro = 0
+    const medir = () => {
+      cancelAnimationFrame(cuadro)
+      cuadro = requestAnimationFrame(() => {
+        const lugar = lugarDelFlotante.current?.getBoundingClientRect()
+        if (!lugar || lugar.width === 0) return setTapaGrafico(false)
+        const encima = [...document.querySelectorAll('[data-sin-flotante]')].some((el) => {
+          const r = el.getBoundingClientRect()
+          return r.left < lugar.right && r.right > lugar.left && r.top < lugar.bottom && r.bottom > lugar.top
+        })
+        setTapaGrafico(encima)
+      })
+    }
+    medir()
+    window.addEventListener('scroll', medir, { passive: true })
+    window.addEventListener('resize', medir)
+    // Data arriving or a tab change moves the charts without any scroll.
+    const observador = new MutationObserver(medir)
+    observador.observe(document.body, { childList: true, subtree: true })
+    return () => {
+      cancelAnimationFrame(cuadro)
+      window.removeEventListener('scroll', medir)
+      window.removeEventListener('resize', medir)
+      observador.disconnect()
+    }
+  }, [])
   const porPagar = datosPorVencer ? porPagarEn30Dias(vencimientos(datosPorVencer, diaDeHoy), diaDeHoy).length : 0
 
   return (
@@ -599,7 +630,9 @@ export function Tablero({
         )}
         {/* Phone: the same «+ Registrar» as a floating button, reachable from anywhere in a long list (CSS shows it). */}
         {movimientos && (
-          <div className={`flotante${flotanteOculto ? ' oculto' : ''}`} ref={flotante}>
+          <div className="flotante" ref={flotante}>
+            {/* Where the «+» rests, never moved: what the chart check measures. */}
+            <span className="lugar-del-flotante" ref={lugarDelFlotante} aria-hidden="true" />
             {/* On Cuentas the «+» also holds the tab's own actions, so they need no row on top. */}
             {menuFlotante && verCuentas && (
               <div className="menu-del-mas">
@@ -615,7 +648,7 @@ export function Tablero({
               </div>
             )}
             <button
-              className={`registrar-flotante${flotanteOculto ? ' oculto' : ''}`}
+              className={`registrar-flotante${flotanteOculto || (tapaGrafico && !menuFlotante) ? ' oculto' : ''}`}
               aria-label={verCuentas ? 'Agregar' : 'Registrar movimiento'}
               aria-expanded={verCuentas ? menuFlotante : undefined}
               disabled={!lista}
@@ -1167,7 +1200,7 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
 
   return (
     <>
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por rubro">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por rubro" data-sin-flotante>
       {lineas.map((v) => (
         <g key={v}>
           <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--regla)" />

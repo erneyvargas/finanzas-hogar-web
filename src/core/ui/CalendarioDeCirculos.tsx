@@ -123,7 +123,7 @@ export function BarraDeSemanas({
   const max = Math.max(0, ...totales)
   const columnas = { gridTemplateColumns: `repeat(${totales.length}, minmax(0, 1fr))` }
   return (
-    <div className="cal-semanas-caja">
+    <div className="cal-semanas-caja" data-sin-flotante>
       <div className="cal-semanas" aria-hidden="true" style={columnas}>
         {totales.map((t, i) => (
           <span
