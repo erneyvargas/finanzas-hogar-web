@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeAll } from 'vitest'
+import { precargarTodo } from './tablero/diferidos'
 
 // Vitest runs without globals, so Testing Library cannot unmount on its own.
 afterEach(cleanup)
@@ -27,3 +28,6 @@ enMemoria('sessionStorage')
 
 // What a page remembers for the tab must not leak from one test to the next.
 afterEach(() => sessionStorage.clear())
+
+// The parts fetched on request are in before any test, as after the app's own preload.
+beforeAll(() => precargarTodo())

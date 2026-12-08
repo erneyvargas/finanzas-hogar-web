@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Avatar } from '../ajustes/Ajustes'
+import { Avatar } from '../ajustes/Avatar'
 
 /** Phone: the ⋯ of the top bar, with the account, «Desde factura» and Salir. */
 export function MenuDeLaBarra({

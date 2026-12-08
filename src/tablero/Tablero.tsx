@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useCargaVisible } from '../core/cargaVisible'
 import { guardarEnLaPestana, leerDeLaPestana } from '../core/recordado'
 import { useSesion } from '../auth/sesion'
-import { Ajustes, Avatar } from '../ajustes/Ajustes'
+import { Avatar } from '../ajustes/Avatar'
 import { fotoGuardada } from '../core/preferencias'
 import { agregarPendiente, type Pendiente } from '../movimientos/pendientes'
 import { AvisoDePendientes } from '../movimientos/AvisoDePendientes'
@@ -10,23 +10,18 @@ import { diaDe, mesDe, moverMes, resumenDelMes, type ResumenDelMes } from './cal
 import type { FuenteDelTablero } from './fuente'
 import { nombreDelMes } from '../core/formato'
 import type { FuenteDeMovimientos } from '../movimientos/fuente'
-import { DesdeFactura } from '../facturas/DesdeFactura'
-import { VisorDeFactura } from '../movimientos/VisorDeFactura'
 import type { FuenteDeFacturas } from '../facturas/fuente'
 import { ListaDeMovimientos } from '../movimientos/ListaDeMovimientos'
 import { Panel } from '../movimientos/Panel'
 import type { DatosDeMovimientos, FilaDeMovimiento } from '../movimientos/reglas'
-import { Cuentas } from '../cuentas/Cuentas'
 import type { FuenteDeCuentas } from '../cuentas/fuente'
-import { PanelDeCuenta, type VistaDeCuenta } from '../cuentas/PanelDeCuenta'
+import type { VistaDeCuenta } from '../cuentas/PanelDeCuenta'
+import { Ajustes, Cuentas, DesdeFactura, PanelDeCuenta, PanelDeRegla, PlanDeDeudas, PorVencer, precargarTodo, VisorDeFactura } from './diferidos'
 import { disponibleHoy, origenesConSaldo, puedeTransferir, type DatosDeCuentas } from '../cuentas/reglas'
-import { PorVencer } from '../porvencer/PorVencer'
 import type { FuenteDePorVencer } from '../porvencer/fuente'
 import { porPagarEn30Dias, vencimientos, type DatosDePorVencer, type Vencimiento } from '../porvencer/reglas'
-import { PanelDeRegla } from '../recurrentes/PanelDeRegla'
 import { ErrorDelServidor } from '../movimientos/reglas'
 import { EsqueletoDeCuentas, EsqueletoDelPlan, EsqueletoDeMovimientos, EsqueletoDeResumen, EsqueletoPorVencer } from './esqueletos'
-import { PlanDeDeudas } from '../deudas/PlanDeDeudas'
 import type { DatosDelPlan, FuenteDelPlan } from '../deudas/fuente'
 import { MenuDeLaBarra } from './MenuDeLaBarra'
 import { guardarPestana, pestanaGuardada, PESTANAS, type Pestana } from './pestanas'
@@ -338,6 +333,11 @@ export function Tablero({
     setFactura(null)
     if (guardado) setRecarga((n) => n + 1)
   }
+  // The other tabs and panels, fetched once the first screen is up.
+  useEffect(() => {
+    const t = setTimeout(() => void precargarTodo().catch(() => {}), 1500)
+    return () => clearTimeout(t)
+  }, [])
   const correo = usuario?.email ?? null
   const quedoPendiente = (p: Pendiente) => {
     if (!agregarPendiente(correo, p)) return false
@@ -724,6 +724,11 @@ export function Tablero({
             }
           />
         )}
+        <Suspense
+          fallback={
+            verCuentas ? <EsqueletoDeCuentas /> : verPorVencer ? <EsqueletoPorVencer hoy={diaDeHoy} conReglas={!!porVencer?.ejecutar} /> : verDeudas ? <EsqueletoDelPlan /> : null
+          }
+        >
         {verCuentas && errorDeCuentas && <Fallo texto={errorDeCuentas} alReintentar={reintentar} />}
         {verCuentas && !errorDeCuentas && esqueletoDeCuentas && <EsqueletoDeCuentas />}
         {verPorVencer && errorPorVencer && <Fallo texto={errorPorVencer} alReintentar={reintentar} />}
@@ -751,8 +756,11 @@ export function Tablero({
             alElegir={(id) => abrirCuentas({ v: 'detalle', id })}
           />
         )}
+        </Suspense>
       </main>
 
+      {/* The panels opened on request; each shows once its code is in. */}
+      <Suspense fallback={null}>
       {movimientos && facturas && lista && factura !== null && (
         <DesdeFactura
           key={factura}
@@ -831,6 +839,7 @@ export function Tablero({
       )}
 
       {enAjustes && <Ajustes fotoPropia={fotoPropia} alCambiarFoto={setFotoPropia} alCerrar={cerrarAjustes} />}
+      </Suspense>
 
       {avisoDeRegla && (
         <div role="status" aria-label="Pago recurrente" className="aviso-flotante">
