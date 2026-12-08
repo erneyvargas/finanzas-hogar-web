@@ -667,7 +667,8 @@ button.registrar-flotante { display: none; }
   }
   button.registrar-flotante.oculto { transform: translateY(calc(100% + 32px)); opacity: 0; pointer-events: none; }
   /* Tabs: a glyph over the name, as in the phone app. */
-  .icono-pestana { display: block; color: inherit; font-size: 22px; }
+  /* .glifo paints white for the category faces: the tab icon takes its tab's color instead. */
+  .glifo.icono-pestana { display: block; color: inherit; font-size: 22px; }
   .nombre-pestana { font-size: 12px; line-height: 1.1; }
   button.pestana { min-height: 60px; gap: 3px; padding: 6px 0; }
   .pestana .insignia-de-pestana { top: 3px; right: calc(50% - 22px); }
