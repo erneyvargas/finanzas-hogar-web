@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { limitesDelMes, moverMes, type Categoria, type Movimiento, type Parte } from './calculo'
+import { periodoDe, presupuestosDelMes, type FilaDePresupuesto, type Presupuestos } from './presupuestos'
 
 /** Supabase answers at most 1000 rows per request; this reads them all. */
 export async function todas<T>(
@@ -37,6 +38,29 @@ export interface DatosDelTablero {
   movimientos: Movimiento[]
   partes: Parte[]
   categorias: Categoria[]
+  /** Each rubro's budget for the month, carried forward as the phone does. */
+  presupuestos?: Presupuestos
+}
+
+/** The household's rubro budgets set up to [mes], deleted ones too: they say what stopped. */
+export async function filasDePresupuesto(sb: SupabaseClient, hogarId: string, mes: string): Promise<FilaDePresupuesto[]> {
+  const filas = await todas((a, b) =>
+    sb
+      .from('budgets')
+      .select('id, target_id, period_month, amount, deleted_at')
+      .eq('household_id', hogarId)
+      .eq('target_level', 'rubro')
+      .lte('period_month', periodoDe(mes))
+      .order('id')
+      .range(a, b),
+  )
+  return filas.map((f) => ({
+    id: f.id,
+    rubroId: f.target_id,
+    periodo: String(f.period_month).slice(0, 10),
+    monto: Number(f.amount),
+    borrado: f.deleted_at != null,
+  }))
 }
 
 /**
@@ -52,7 +76,7 @@ export async function cargarTablero(
   const { desde } = limitesDelMes(moverMes(mes, -5))
   const { hasta } = limitesDelMes(mes)
 
-  const [movs, partes, cats] = await Promise.all([
+  const [movs, partes, cats, topes] = await Promise.all([
     todas((a, b) =>
       sb
         .from('transactions')
@@ -82,6 +106,7 @@ export async function cargarTablero(
         .order('id')
         .range(a, b),
     ),
+    filasDePresupuesto(sb, hogarId, mes),
   ])
 
   return {
@@ -108,5 +133,6 @@ export async function cargarTablero(
       nivel: c.level,
       color: c.color,
     })),
+    presupuestos: presupuestosDelMes(topes, mes),
   }
 }

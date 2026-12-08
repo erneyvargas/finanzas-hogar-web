@@ -6,7 +6,7 @@ import { Cifra } from '../core/ui/Cifra'
 import { colorDe, dinero, miles, nombreDelMes } from '../core/formato'
 import { moverMes, type CategoriaDelMes } from './calculo'
 import { leerMonto } from '../movimientos/reglas'
-import { contraElPresupuesto, guardarPresupuestos, leerPresupuestos, type Presupuestos } from './presupuestos'
+import { contraElPresupuesto, type Presupuestos } from './presupuestos'
 
 /** Six slices read at a glance; the rest go together. */
 const CUANTAS = 6
@@ -59,8 +59,14 @@ export function PorCategoria({
   comparadoHasta = null,
   alAnadir,
   alElegirGrupo,
+  presupuestos = {},
+  alGuardarPresupuestos,
 }: {
   mes: string
+  /** Each rubro's budget for the month. */
+  presupuestos?: Presupuestos
+  /** Sets (amount) or removes (null) budgets from this month on; without it they cannot be edited. */
+  alGuardarPresupuestos?: (cambios: Record<string, number | null>) => Promise<void>
   /** The day the comparison with the month before stops at; null for a closed month. */
   comparadoHasta?: number | null
   categorias: CategoriaDelMes[]
@@ -91,8 +97,7 @@ export function PorCategoria({
 
   const alternar = (id: string) => setElegido((e) => (e === id ? null : id))
 
-  // Budgets per rubro, kept in this browser.
-  const [presupuestos, setPresupuestos] = useState<Presupuestos>(leerPresupuestos)
+  // Budgets per rubro, shared with the phone through the database.
   const [editando, setEditando] = useState(false)
   const conPresupuesto = grupos.filter((g) => g.id !== 'otras')
 
@@ -128,7 +133,7 @@ export function PorCategoria({
             {grupo.nombre} <span aria-hidden="true">✕</span>
           </button>
         )}
-        {conPresupuesto.length > 0 && (
+        {alGuardarPresupuestos && conPresupuesto.length > 0 && (
           <button
             type="button"
             className="secundario pc-editar-presupuestos"
@@ -146,13 +151,13 @@ export function PorCategoria({
         )}
       </div>
 
-      {editando && (
+      {editando && alGuardarPresupuestos && (
         <EditorDePresupuestos
+          mes={mes}
           rubros={conPresupuesto}
           presupuestos={presupuestos}
-          alGuardar={(p) => {
-            guardarPresupuestos(p)
-            setPresupuestos(p)
+          alGuardar={async (cambios) => {
+            await alGuardarPresupuestos(cambios)
             setEditando(false)
           }}
           alCancelar={() => setEditando(false)}
@@ -239,41 +244,51 @@ export function PorCategoria({
   )
 }
 
-/** One field per rubro; an empty field removes its budget. */
+/** One field per rubro; an empty field removes its budget. Only what changed is written. */
 function EditorDePresupuestos({
+  mes,
   rubros,
   presupuestos,
   alGuardar,
   alCancelar,
 }: {
+  mes: string
   rubros: Grupo[]
   presupuestos: Presupuestos
-  alGuardar: (p: Presupuestos) => void
+  alGuardar: (cambios: Record<string, number | null>) => Promise<void>
   alCancelar: () => void
 }) {
+  const [guardando, setGuardando] = useState(false)
   const [valores, setValores] = useState<Record<string, string>>(() =>
     Object.fromEntries(rubros.map((r) => [r.id, presupuestos[r.id] ? miles(presupuestos[r.id]) : ''])),
   )
   const [error, setError] = useState<string | null>(null)
-  function guardar(e: React.FormEvent) {
+  async function guardar(e: React.FormEvent) {
     e.preventDefault()
-    const nuevos: Presupuestos = { ...presupuestos }
+    const cambios: Record<string, number | null> = {}
     for (const r of rubros) {
       const texto = valores[r.id]?.trim() ?? ''
-      if (!texto) {
-        delete nuevos[r.id]
-        continue
-      }
-      const n = leerMonto(texto)
+      const n = texto ? leerMonto(texto) : 0
       if (Number.isNaN(n) || n < 0) return setError(`El presupuesto de ${r.nombre} tiene que ser un número`)
-      if (n === 0) delete nuevos[r.id]
-      else nuevos[r.id] = n
+      const nuevo = n > 0 ? n : null
+      if (nuevo !== (presupuestos[r.id] ?? null)) cambios[r.id] = nuevo
     }
-    alGuardar(nuevos)
+    if (Object.keys(cambios).length === 0) return alCancelar()
+    setGuardando(true)
+    setError(null)
+    try {
+      await alGuardar(cambios)
+    } catch (e) {
+      setError(`No se pudieron guardar los presupuestos. ${e instanceof Error ? e.message : ''}`.trim())
+      setGuardando(false)
+    }
   }
   return (
     <form className="pc-presupuestos" aria-label="Presupuestos por rubro" onSubmit={guardar}>
-      <p className="nota">Lo que cada rubro puede gastar al mes. Se guarda en este navegador.</p>
+      <p className="nota">
+        Lo que cada rubro puede gastar al mes, desde {nombreDelMes(mes).toLowerCase()} en adelante. Lo ves igual en
+        el celular.
+      </p>
       <div className="pc-presupuestos-campos">
         {rubros.map((r) => (
           <label key={r.id} className="campo" style={{ ['--c' as string]: r.color }}>
@@ -291,7 +306,9 @@ function EditorDePresupuestos({
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="pc-presupuestos-botones">
-        <button type="submit">Guardar presupuestos</button>
+        <button type="submit" disabled={guardando}>
+          {guardando ? 'Guardando…' : 'Guardar presupuestos'}
+        </button>
         <button type="button" className="secundario" onClick={alCancelar}>
           Cancelar
         </button>

@@ -896,11 +896,14 @@ describe('registering again what is registered often', () => {
 })
 
 describe('the budget, said when saving', () => {
-  afterEach(() => localStorage.removeItem('presupuestos-por-rubro'))
   // Hogar already spent $7.600 in October; the test saves $12.000 more: $19.600.
   const guardarCon = async (tope: number) => {
-    localStorage.setItem('presupuestos-por-rubro', JSON.stringify({ hogar: tope }))
-    montar(movimientos())
+    montar(movimientos(), {
+      cargar: vi.fn(async () => ({
+        hogarId: 'h1',
+        datos: { movimientos: [], partes: [], categorias: [], presupuestos: { hogar: tope } },
+      })),
+    })
     await userEvent.click(guardar(await registrarGasto()))
     return screen.getByRole('status', { name: 'Movimiento guardado' })
   }

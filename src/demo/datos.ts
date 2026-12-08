@@ -6,6 +6,8 @@
  */
 import type { ClienteDeAuth } from '../auth/sesion'
 import type { FuenteDelTablero } from '../tablero/fuente'
+import { mesDe, moverMes } from '../tablero/calculo'
+import { escriturasDePresupuestos, periodoDe, presupuestosDelMes, type FilaDePresupuesto } from '../tablero/presupuestos'
 import type { FuenteDeMovimientos } from '../movimientos/fuente'
 import type { CategoriaDeMovimiento, FilaDeMovimiento } from '../movimientos/reglas'
 import type { FuenteDeCuentas } from '../cuentas/fuente'
@@ -119,10 +121,27 @@ for (let atras = 5; atras >= 0; atras--) {
 }
 const tipoDeCuenta = (id: string) => CUENTAS.find((c) => c.id === id)!.tipo
 
+// The demo's budgets, kept in memory like the real table: set from the
+// month before the current one, so they show carried forward.
+let filasDePresupuesto: FilaDePresupuesto[] = [
+  { id: 'b-hogar', rubroId: 'hogar', periodo: periodoDe(moverMes(mesDe(new Date().toISOString()), -1)), monto: 1_800_000, borrado: false },
+  { id: 'b-comida', rubroId: 'comida', periodo: periodoDe(moverMes(mesDe(new Date().toISOString()), -1)), monto: 900_000, borrado: false },
+]
+
 const tableroReal: FuenteDelTablero = {
-  cargar: async () => ({
+  async fijarPresupuestos(mes, cambios) {
+    for (const e of escriturasDePresupuestos('demo', mes, cambios, filasDePresupuesto)) {
+      if (e.tipo === 'insertar') filasDePresupuesto = [...filasDePresupuesto, e.fila]
+      else
+        filasDePresupuesto = filasDePresupuesto.map((f) =>
+          f.id === e.id ? { ...f, monto: e.monto ?? f.monto, borrado: e.borrado } : f,
+        )
+    }
+  },
+  cargar: async (mes) => ({
     hogarId: 'demo',
     datos: {
+      presupuestos: presupuestosDelMes(filasDePresupuesto, mes),
       categorias: [
         ...RUBROS.map((r) => ({ id: r.id, nombre: r.nombre, nivel: 'rubro', color: r.color })),
         ...CATEGORIAS.map(([id, , nombre]) => ({ id, nombre, nivel: 'category', color: null })),

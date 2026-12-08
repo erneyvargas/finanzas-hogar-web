@@ -10,7 +10,7 @@ import type { FuenteDeFacturas } from '../facturas/fuente'
 import { problemaDelArchivo } from '../facturas/reglas'
 import type { FuenteDeMovimientos } from './fuente'
 import { esSinRed, type Pendiente } from './pendientes'
-import { leerPresupuestos } from '../tablero/presupuestos'
+import type { Presupuestos } from '../tablero/presupuestos'
 import { Cara } from './ListaDeMovimientos'
 import { CampoDeCategoria } from './SelectorDeCategoria'
 import { SelectorDeCuenta } from '../cuentas/SelectorDeCuenta'
@@ -88,6 +88,7 @@ export function Panel({
   alDuplicar,
   alQuedarPendiente,
   mes,
+  presupuestos,
 }: {
   datos: DatosDeMovimientos
   original: FilaDeMovimiento | null
@@ -117,6 +118,8 @@ export function Panel({
   alQuedarPendiente?: (p: Pendiente) => boolean
   /** The month [datos] holds (`YYYY-MM`): a budget is only measured within it. */
   mes?: string
+  /** The rubros' budgets for [mes]: a new expense says when it nears or passes one. */
+  presupuestos?: Presupuestos
 }) {
   const corrigiendo = original !== null
   // What fills the fields: the movement being corrected, or the one copied.
@@ -411,7 +414,7 @@ export function Panel({
     let rubro = porId.get(categoriaId)
     while (rubro && rubro.nivel !== 'rubro' && rubro.padreId) rubro = porId.get(rubro.padreId)
     if (!rubro || rubro.nivel !== 'rubro') return ''
-    const tope = leerPresupuestos()[rubro.id]
+    const tope = presupuestos?.[rubro.id]
     if (!tope) return ''
     const gastado =
       monto +

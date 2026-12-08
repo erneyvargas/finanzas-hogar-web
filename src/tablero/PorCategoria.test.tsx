@@ -5,6 +5,7 @@ import { ProveedorDeSesion, type ClienteDeAuth } from '../auth/sesion'
 import type { FuenteDeMovimientos } from '../movimientos/fuente'
 import type { DatosDeMovimientos } from '../movimientos/reglas'
 import type { FuenteDelTablero } from './fuente'
+import { escriturasDePresupuestos, presupuestosDelMes, type FilaDePresupuesto } from './presupuestos'
 import { Tablero } from './Tablero'
 
 const auth: ClienteDeAuth = {
@@ -27,8 +28,16 @@ const categorias = [
 const exp = (id: string, monto: number, fecha: string, categoriaId: string, rubroId = 'hogar') => ({
   id, tipo: 'expense', monto, fecha, rubroId, categoriaId, anulado: false,
 })
-const tablero = (): FuenteDelTablero => ({
-  cargar: vi.fn(async () => ({
+const tablero = (filas: FilaDePresupuesto[] = []) => {
+  const f = {
+  filas,
+  fijarPresupuestos: vi.fn(async (mes: string, cambios: Record<string, number | null>) => {
+    for (const e of escriturasDePresupuestos('h1', mes, cambios, f.filas, () => `nuevo-${f.filas.length}`)) {
+      if (e.tipo === 'insertar') f.filas = [...f.filas, e.fila]
+      else f.filas = f.filas.map((x) => (x.id === e.id ? { ...x, monto: e.monto ?? x.monto, borrado: e.borrado } : x))
+    }
+  }),
+  cargar: vi.fn(async (mes: string) => ({
     hogarId: 'h1',
     datos: {
       movimientos: [
@@ -39,9 +48,12 @@ const tablero = (): FuenteDelTablero => ({
       ],
       partes: [],
       categorias,
+      presupuestos: presupuestosDelMes(f.filas, mes),
     },
   })),
-})
+  }
+  return f
+}
 
 const datos: DatosDeMovimientos = {
   hogarId: 'h1',
@@ -64,7 +76,7 @@ const datos: DatosDeMovimientos = {
   ],
 }
 
-function montar(ejecutar: FuenteDeMovimientos['ejecutar'] = vi.fn(async () => {})) {
+function montar(ejecutar: FuenteDeMovimientos['ejecutar'] = vi.fn(async () => {}), t: FuenteDelTablero = tablero()) {
   window.localStorage.setItem('pestana-del-tablero', 'resumen')
   const m: FuenteDeMovimientos = {
     cargar: vi.fn(async () => datos),
@@ -73,7 +85,7 @@ function montar(ejecutar: FuenteDeMovimientos['ejecutar'] = vi.fn(async () => {}
   }
   render(
     <ProveedorDeSesion cliente={auth}>
-      <Tablero fuente={tablero()} movimientos={m} mesInicial="2026-10" ahora={() => new Date('2026-10-28T20:30:00Z')} />
+      <Tablero fuente={t} movimientos={m} mesInicial="2026-10" ahora={() => new Date('2026-10-28T20:30:00Z')} />
     </ProveedorDeSesion>,
   )
   return m
@@ -197,28 +209,36 @@ describe('the Por rubro card', () => {
 })
 
 describe('budgets per rubro', () => {
-  it('a budget set in the card shows what is left, or how much it went over, and stays in this browser', async () => {
-    localStorage.removeItem('presupuestos-por-rubro')
-    montar()
-    const t = await tarjeta()
-    await userEvent.click(within(t).getByRole('button', { name: 'Presupuestos' }))
-    const form = within(t).getByRole('form', { name: 'Presupuestos por rubro' })
+  const sept = (rubroId: string, monto: number): FilaDePresupuesto => ({ id: `b-${rubroId}`, rubroId, periodo: '2026-09-01', monto, borrado: false })
+
+  it('a budget set in the card shows what is left, or how much it went over, and goes to the database for this month on', async () => {
+    const t = tablero()
+    montar(undefined, t)
+    const c = await tarjeta()
+    await userEvent.click(within(c).getByRole('button', { name: 'Presupuestos' }))
+    const form = within(c).getByRole('form', { name: 'Presupuestos por rubro' })
+    expect(form).toHaveTextContent('desde octubre en adelante')
     await userEvent.type(within(form).getByLabelText('Hogar'), '50.000')
     await userEvent.type(within(form).getByLabelText('Erney'), '10.000')
     await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
 
-    expect(within(t).queryByRole('form', { name: 'Presupuestos por rubro' })).toBeNull()
-    expect(within(t).getByRole('button', { name: /^Hogar/ })).toHaveTextContent('Quedan $10.000 de $50.000')
-    expect(within(t).getByRole('button', { name: /^Erney/ })).toHaveTextContent('Te pasaste $2.000 de $10.000')
-    expect(JSON.parse(localStorage.getItem('presupuestos-por-rubro') ?? '{}')).toEqual({ hogar: 50000, erney: 10000 })
+    await waitFor(() => expect(within(c).queryByRole('form', { name: 'Presupuestos por rubro' })).toBeNull())
+    expect(t.fijarPresupuestos).toHaveBeenCalledWith('2026-10', { hogar: 50000, erney: 10000 })
+    expect(await within(c).findByText('Quedan $10.000 de $50.000')).toBeInTheDocument()
+    expect(within(c).getByRole('button', { name: /^Erney/ })).toHaveTextContent('Te pasaste $2.000 de $10.000')
+    expect(t.filas).toEqual([
+      expect.objectContaining({ rubroId: 'hogar', periodo: '2026-10-01', monto: 50000, borrado: false }),
+      expect.objectContaining({ rubroId: 'erney', periodo: '2026-10-01', monto: 10000, borrado: false }),
+    ])
   })
 
-  it('an emptied field removes the budget; a wrong one says so', async () => {
-    localStorage.setItem('presupuestos-por-rubro', JSON.stringify({ hogar: 50000 }))
-    montar()
-    const t = await tarjeta()
-    await userEvent.click(within(t).getByRole('button', { name: 'Presupuestos' }))
-    const form = within(t).getByRole('form', { name: 'Presupuestos por rubro' })
+  it('a budget from an earlier month carries forward; emptying it leaves that month alone; a wrong one says so', async () => {
+    const t = tablero([sept('hogar', 50000)])
+    montar(undefined, t)
+    const c = await tarjeta()
+    expect(await within(c).findByText('Quedan $10.000 de $50.000')).toBeInTheDocument()
+    await userEvent.click(within(c).getByRole('button', { name: 'Presupuestos' }))
+    const form = within(c).getByRole('form', { name: 'Presupuestos por rubro' })
     expect(within(form).getByLabelText('Hogar')).toHaveValue('50.000')
     await userEvent.type(within(form).getByLabelText('Erney'), 'mucho')
     await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
@@ -227,8 +247,45 @@ describe('budgets per rubro', () => {
     await userEvent.clear(within(form).getByLabelText('Erney'))
     await userEvent.clear(within(form).getByLabelText('Hogar'))
     await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
-    expect(within(t).getByRole('button', { name: /^Hogar/ })).not.toHaveTextContent('Quedan')
-    expect(localStorage.getItem('presupuestos-por-rubro')).toBe('{}')
-    localStorage.removeItem('presupuestos-por-rubro')
+    await waitFor(() => expect(within(c).getByRole('button', { name: /^Hogar/ })).not.toHaveTextContent('Quedan'))
+    expect(t.fijarPresupuestos).toHaveBeenCalledWith('2026-10', { hogar: null })
+    // September keeps its budget; October gets a removed row that stops it.
+    expect(t.filas).toEqual([
+      sept('hogar', 50000),
+      expect.objectContaining({ rubroId: 'hogar', periodo: '2026-10-01', monto: 50000, borrado: true }),
+    ])
+  })
+
+  it('when saving fails, the form stays and says why', async () => {
+    const t = tablero()
+    t.fijarPresupuestos.mockRejectedValueOnce(new Error('sin red'))
+    montar(undefined, t)
+    const c = await tarjeta()
+    await userEvent.click(within(c).getByRole('button', { name: 'Presupuestos' }))
+    const form = within(c).getByRole('form', { name: 'Presupuestos por rubro' })
+    await userEvent.type(within(form).getByLabelText('Hogar'), '50.000')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
+    expect(await within(form).findByRole('alert')).toHaveTextContent('No se pudieron guardar los presupuestos. sin red')
+    expect(within(form).getByRole('button', { name: 'Guardar presupuestos' })).toBeEnabled()
+  })
+
+  it('budgets kept in this browser before go to the database once, then are forgotten here', async () => {
+    localStorage.setItem('presupuestos-por-rubro', JSON.stringify({ hogar: 50000, otro: 1000, erney: 99 }))
+    const t = tablero([sept('erney', 10000)])
+    montar(undefined, t)
+    const c = await tarjeta()
+    // Erney already had one in the database, and «otro» is not a rubro of this household.
+    await waitFor(() => expect(t.fijarPresupuestos).toHaveBeenCalledWith('2026-10', { hogar: 50000 }))
+    expect(await within(c).findByText('Quedan $10.000 de $50.000')).toBeInTheDocument()
+    await waitFor(() => expect(localStorage.getItem('presupuestos-por-rubro')).toBeNull())
+    expect(t.fijarPresupuestos).toHaveBeenCalledTimes(1)
+  })
+
+  it('without a way to save them, budgets show but cannot be edited', async () => {
+    const t = tablero([sept('hogar', 50000)])
+    montar(undefined, { cargar: t.cargar })
+    const c = await tarjeta()
+    expect(await within(c).findByText('Quedan $10.000 de $50.000')).toBeInTheDocument()
+    expect(within(c).queryByRole('button', { name: 'Presupuestos' })).toBeNull()
   })
 })

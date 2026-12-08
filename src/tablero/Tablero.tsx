@@ -26,6 +26,7 @@ import type { DatosDelPlan, FuenteDelPlan } from '../deudas/fuente'
 import { MenuDeLaBarra } from './MenuDeLaBarra'
 import { guardarPestana, pestanaGuardada, PESTANAS, type Pestana } from './pestanas'
 import { Contenido } from './Contenido'
+import { olvidarPresupuestosDeEsteNavegador, presupuestosDeEsteNavegador, type Presupuestos } from './presupuestos'
 
 const mesLargo = (mes: string) => {
   const n = nombreDelMes(mes)
@@ -96,7 +97,12 @@ export function Tablero({
     setMesGuardado(nuevo)
   }
   /** With its month: a reload of the same month keeps showing the old one. */
-  const [cargado, setCargado] = useState<{ mes: string; r: ResumenDelMes } | null>(null)
+  const [cargado, setCargado] = useState<{
+    mes: string
+    r: ResumenDelMes
+    presupuestos: Presupuestos
+    rubros: string[]
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** Bumped after a save so the dashboard and the list load again. */
   const [recarga, setRecarga] = useState(0)
@@ -161,7 +167,13 @@ export function Tablero({
     fuente
       .cargar(mes)
       .then(({ hogarId, datos }) => {
-        if (vivo) setCargado({ mes, r: resumenDelMes({ ...datos, mes, hogarId, hoy: diaDeHoy }) })
+        if (vivo)
+          setCargado({
+            mes,
+            r: resumenDelMes({ ...datos, mes, hogarId, hoy: diaDeHoy }),
+            presupuestos: datos.presupuestos ?? {},
+            rubros: datos.categorias.filter((c) => c.nivel === 'rubro').map((c) => c.id),
+          })
       })
       .catch((e: Error) => {
         if (vivo) setError(`No se pudo cargar el mes. ${e.message}`)
@@ -419,6 +431,32 @@ export function Tablero({
   // Only a new month shows the skeleton. A reload after saving keeps the
   // page (and the list's filters) until the new numbers arrive.
   const resumen = cargado?.mes === mes ? cargado.r : null
+  const presupuestos = cargado?.mes === mes ? cargado.presupuestos : undefined
+  const fijarPresupuestos = fuente.fijarPresupuestos?.bind(fuente)
+  const guardarPresupuestos = fijarPresupuestos
+    ? async (cambios: Record<string, number | null>) => {
+        await fijarPresupuestos(mes, cambios)
+        recargar()
+      }
+    : undefined
+
+  // Budgets used to live in this browser: the first load of the current
+  // month carries over the ones the database does not have yet, then
+  // forgets them here. Rubros of another household are left out.
+  const llevados = useRef(false)
+  useEffect(() => {
+    if (!fijarPresupuestos || !cargado || cargado.mes !== mesDe(ahora().toISOString()) || llevados.current) return
+    const locales = presupuestosDeEsteNavegador()
+    if (Object.keys(locales).length === 0) return
+    llevados.current = true
+    const cambios = Object.fromEntries(
+      Object.entries(locales).filter(([id]) => cargado.rubros.includes(id) && !(id in cargado.presupuestos)),
+    )
+    const listo = Object.keys(cambios).length > 0 ? fijarPresupuestos(cargado.mes, cambios).then(recargar) : Promise.resolve()
+    listo.then(olvidarPresupuestosDeEsteNavegador, () => {
+      llevados.current = false
+    })
+  }, [cargado, fijarPresupuestos, ahora])
   const esqueleto = useCargaVisible(!error && !resumen)
   const esqueletoDeCuentas = useCargaVisible(!!cuentas && !errorDeCuentas && !datosDeCuentas)
   const esqueletoPorVencer = useCargaVisible(!!porVencer && !errorPorVencer && !datosPorVencer)
@@ -703,6 +741,8 @@ export function Tablero({
             r={resumen}
             disponible={disponible}
             alAnadir={movimientos && lista ? anadir : undefined}
+            presupuestos={presupuestos}
+            alGuardarPresupuestos={guardarPresupuestos}
           />
         )}
         {verLista && errorDeLista && <Fallo texto={errorDeLista} alReintentar={reintentar} />}
@@ -802,6 +842,7 @@ export function Tablero({
           // A rule's payment also moves the rule on: that one needs the server now.
           alQuedarPendiente={porCumplir ? undefined : quedoPendiente}
           mes={mes}
+          presupuestos={presupuestos}
         />
       )}
 

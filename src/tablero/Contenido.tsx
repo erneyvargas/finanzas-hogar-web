@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { moverMes, type ResumenDelMes } from './calculo'
 import { colorDe, dinero, nombreDelMes } from '../core/formato'
 import { PorCategoria } from './PorCategoria'
+import type { Presupuestos } from './presupuestos'
 import { Ayuda } from '../core/ui/Ayuda'
 
 /** `Oct`: a month's name, short. */
@@ -30,9 +31,13 @@ export function Contenido({
   r,
   disponible = null,
   alAnadir,
+  presupuestos,
+  alGuardarPresupuestos,
 }: {
   mes: string
   r: ResumenDelMes
+  presupuestos?: Presupuestos
+  alGuardarPresupuestos?: (cambios: Record<string, number | null>) => Promise<void>
   /** The liquid balance today, only while the month runs. */
   disponible?: number | null
   alAnadir?: (categoriaId: string | null) => void
@@ -159,6 +164,8 @@ export function Contenido({
         comparadoHasta={r.comparadoHasta}
         alAnadir={alAnadir}
         alElegirGrupo={setRubrosElegidos}
+        presupuestos={presupuestos}
+        alGuardarPresupuestos={alGuardarPresupuestos}
       />
 
       <section className="tarjeta completa" aria-labelledby="t-matriz">
