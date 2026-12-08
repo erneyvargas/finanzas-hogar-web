@@ -625,6 +625,21 @@ describe('the Por vencer tab', () => {
     expect(cal.querySelector('[data-dia="15"]')).toHaveClass('hoy')
   })
 
+  it('a click on a calendar circle takes the page to its row in Por pagar, marked and focused', async () => {
+    const irA = vi.fn()
+    Element.prototype.scrollIntoView = irA
+    await montarPv()
+    const cal = screen.getByRole('group', { name: 'Calendario de noviembre' })
+    await userEvent.click(within(cal).getByRole('button', { name: /^Internet/ }))
+
+    const fila = within(screen.getByRole('list', { name: 'Por pagar' })).getByText('Internet').closest('li')!
+    expect(irA).toHaveBeenCalledTimes(1)
+    expect(irA.mock.contexts[0]).toBe(fila)
+    expect(fila).toHaveClass('destacada')
+    // On Pagar when the row has it; here, with no way to pay, on the row itself.
+    expect(fila.contains(document.activeElement)).toBe(true)
+  })
+
   it('a calendar circle shows its label in a tooltip on hover and on keyboard focus', async () => {
     await montarPv()
     const cal = screen.getByRole('group', { name: 'Calendario de noviembre' })

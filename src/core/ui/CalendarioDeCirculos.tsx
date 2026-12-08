@@ -36,6 +36,7 @@ export function CalendarioDeCirculos({
   textoSinFecha = 'Sin fecha',
   encendido,
   alEncender,
+  alElegir,
   etiqueta,
 }: {
   /** `YYYY-MM`. */
@@ -50,6 +51,8 @@ export function CalendarioDeCirculos({
   textoSinFecha?: string
   encendido?: string | null
   alEncender?: (id: string | null) => void
+  /** A tap or click on a circle: the page takes the reader to what it stands for. */
+  alElegir?: (id: string) => void
   etiqueta: string
 }) {
   const bola = (c: Circulo) => (
@@ -63,6 +66,7 @@ export function CalendarioDeCirculos({
         onMouseLeave={() => alEncender?.(null)}
         onFocus={() => alEncender?.(c.id)}
         onBlur={() => alEncender?.(null)}
+        onClick={() => alElegir?.(c.id)}
       />
     </Ayuda>
   )

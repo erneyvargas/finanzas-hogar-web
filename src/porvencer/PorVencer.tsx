@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { festivosDe } from '../core/festivos'
 import { colorDe, dinero, nombreDelMes } from '../core/formato'
 import { BarraDeSemanas, CalendarioDeCirculos, type Circulo } from '../core/ui/CalendarioDeCirculos'
@@ -72,6 +72,23 @@ export function PorVencer({
   const mes = hoy.slice(0, 7)
   const [modo, setModo] = useState<'mes' | '30'>('mes')
   const [encendido, setEncendido] = useState<string | null>(null)
+  // A circle tapped on the calendar: its row in the list, scrolled to and marked for a moment.
+  const [destacado, setDestacado] = useState<string | null>(null)
+  const listas = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!destacado) return
+    const t = window.setTimeout(() => setDestacado(null), 2400)
+    return () => window.clearTimeout(t)
+  }, [destacado])
+  function irAlPago(clave: string) {
+    const li = listas.current?.querySelector<HTMLElement>(`li[data-clave="${CSS.escape(clave)}"]`)
+    if (!li) return
+    const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    li.scrollIntoView?.({ behavior: quieto ? 'auto' : 'smooth', block: 'center' })
+    // The focus follows, on the row's action when it has one, without a second jump.
+    ;(li.querySelector<HTMLElement>('button.pagar, button.ver-pago') ?? li).focus({ preventScroll: true })
+    setDestacado(clave)
+  }
   const vs = useMemo(() => vencimientos(datos, hoy), [datos, hoy])
   const frases = useMemo(() => frasesDeReglas(datos.reglas), [datos.reglas])
 
@@ -121,7 +138,9 @@ export function PorVencer({
   const fila = (v: Vencimiento) => (
     <li
       key={v.clave}
-      className={encendido === v.clave ? 'encendida' : undefined}
+      data-clave={v.clave}
+      tabIndex={-1}
+      className={[encendido === v.clave ? 'encendida' : '', destacado === v.clave ? 'destacada' : ''].filter(Boolean).join(' ') || undefined}
       style={{ ['--c' as string]: colorDeItem(v) }}
       onMouseEnter={() => setEncendido(v.clave)}
       onMouseLeave={() => setEncendido(null)}
@@ -202,6 +221,7 @@ export function PorVencer({
           textoSinFecha="Fecha por confirmar"
           encendido={encendido}
           alEncender={setEncendido}
+          alElegir={irAlPago}
           etiqueta={`Calendario de ${nombreDelMes(mes)}`}
         />
         <ul className="cal-leyenda" aria-label="Qué significa cada marca">
@@ -214,7 +234,7 @@ export function PorVencer({
         <BarraDeSemanas totales={semanas.totales} mayor={semanas.mayor} pie={pie} rotulos={rotulosDeSemanas} />
       </section>
 
-      <section className="tarjeta" aria-labelledby="pv-lista">
+      <section className="tarjeta" aria-labelledby="pv-lista" ref={listas}>
         <h2 id="pv-lista">Por pagar</h2>
         {pendientes.length === 0 ? (
           <p className="nota">Nada por pagar en este periodo.</p>
