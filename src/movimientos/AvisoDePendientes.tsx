@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { FuenteDeMovimientos } from './fuente'
 import { enviarPendientes, guardarIgual, leerPendientes, quitarPendiente } from './pendientes'
 
 /**
@@ -13,7 +14,7 @@ export function AvisoDePendientes({
   alEnviar,
 }: {
   correo: string | null
-  ejecutar?: (funcion: string, params: Record<string, unknown>) => Promise<void>
+  ejecutar?: FuenteDeMovimientos['ejecutar']
   /** Some were stored: the page reloads. */
   alEnviar: () => void
 }) {

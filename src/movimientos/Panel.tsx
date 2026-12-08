@@ -204,7 +204,7 @@ export function Panel({
   const sucio = firma !== firmaInicial && (corrigiendo || escrito) && !registrado.current
   const [descartando, setDescartando] = useState(false)
   /** Closes, or asks first; true when the panel is gone. */
-  const cerrarRef = useRef(() => false)
+  const cerrarRef = useRef<() => boolean>(() => false)
   cerrarRef.current = () => {
     if (guardando) return false
     if (descartando) {

@@ -1,4 +1,5 @@
 import { ErrorDelServidor } from './reglas'
+import type { FuenteDeMovimientos } from './fuente'
 
 /**
  * Movements registered without a connection: kept on this device, per
@@ -71,7 +72,7 @@ let enviando: Promise<number> | null = null
  */
 export function enviarPendientes(
   correo: string | null,
-  ejecutar: (funcion: string, params: Record<string, unknown>) => Promise<void>,
+  ejecutar: FuenteDeMovimientos['ejecutar'],
 ): Promise<number> {
   // One send at a time: the online event and a tap on «Enviar» can meet.
   enviando ??= (async () => {

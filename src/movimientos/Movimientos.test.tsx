@@ -824,14 +824,14 @@ describe('registering without network', () => {
     )
     const espera = screen.getByRole('region', { name: 'Movimientos sin enviar' })
     expect(espera).toHaveTextContent('1 movimiento sin enviar')
-    const primero = vi.mocked(m.ejecutar).mock.calls.at(-1)![1]
+    const primero = vi.mocked(m.ejecutar).mock.lastCall![1]
 
     conRed = true
     act(() => {
       window.dispatchEvent(new Event('online'))
     })
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Movimientos sin enviar' })).toBeNull())
-    expect(vi.mocked(m.ejecutar).mock.calls.at(-1)).toEqual(['registrar_movimiento', primero])
+    expect(vi.mocked(m.ejecutar).mock.lastCall).toEqual(['registrar_movimiento', primero])
     await waitFor(() => expect(m.cargar).toHaveBeenCalledTimes(2))
   })
 
@@ -854,7 +854,7 @@ describe('registering without network', () => {
 
     await userEvent.click(within(espera).getByRole('button', { name: 'Guardar igual' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Movimientos sin enviar' })).toBeNull())
-    expect(vi.mocked(m.ejecutar).mock.calls.at(-1)![1]).toMatchObject({ p_guardar_igual: true })
+    expect(vi.mocked(m.ejecutar).mock.lastCall![1]).toMatchObject({ p_guardar_igual: true })
   })
 })
 
