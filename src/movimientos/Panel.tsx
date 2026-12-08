@@ -9,6 +9,7 @@ import { categoriasPorComercio, historialDeTextos, normalizarNombre, sugerir } f
 import type { FuenteDeFacturas } from '../facturas/fuente'
 import { problemaDelArchivo } from '../facturas/reglas'
 import type { FuenteDeMovimientos } from './fuente'
+import { esSinRed, type Pendiente } from './pendientes'
 import { Cara } from './ListaDeMovimientos'
 import { CampoDeCategoria } from './SelectorDeCategoria'
 import { SelectorDeCuenta } from '../cuentas/SelectorDeCuenta'
@@ -82,6 +83,7 @@ export function Panel({
   ahora,
   alCerrar,
   alDuplicar,
+  alQuedarPendiente,
 }: {
   datos: DatosDeMovimientos
   original: FilaDeMovimiento | null
@@ -104,6 +106,11 @@ export function Panel({
   alCerrar: (guardado: boolean, idNuevo?: string, aviso?: string) => void
   /** Offers Duplicar while correcting; gets the movement as it now stands. */
   alDuplicar?: (m: FilaDeMovimiento) => void
+  /**
+   * Without network, a new movement is kept on the device to send later;
+   * false when it could not be kept. Without it, no network is an error.
+   */
+  alQuedarPendiente?: (p: Pendiente) => boolean
 }) {
   const corrigiendo = original !== null
   // What fills the fields: the movement being corrected, or the one copied.
@@ -373,34 +380,51 @@ export function Panel({
         await facturas.subir(reciboId, archivo)
         subido.current = archivo
       } catch {
-        setError(new ErrorDelServidor('No se pudo subir la factura. Revisa la conexión e intenta de nuevo.', 'local'))
+        setError(
+          new ErrorDelServidor(
+            !navigator.onLine && alQuedarPendiente
+              ? 'Sin conexión no se puede subir la factura. Quítala para guardar el movimiento y adjúntala después.'
+              : 'No se pudo subir la factura. Revisa la conexión e intenta de nuevo.',
+            'local',
+          ),
+        )
         setGuardando(false)
         return
       }
     }
     if (!registrado.current) {
+      const params = {
+        p_household_id: datos.hogarId,
+        p_account_id: cuentaId,
+        p_kind: tipo,
+        p_amount: monto,
+        p_category_id: categoriaId,
+        p_occurred_at: fechaParaServidor(dia, ahora()),
+        p_note: nota.trim() || null,
+        p_merchant_name: comercio.trim() || null,
+        p_guardar_igual: guardarIgual,
+        p_id: nuevoId,
+      }
       try {
-        await fuente.ejecutar('registrar_movimiento', {
-          p_household_id: datos.hogarId,
-          p_account_id: cuentaId,
-          p_kind: tipo,
-          p_amount: monto,
-          p_category_id: categoriaId,
-          p_occurred_at: fechaParaServidor(dia, ahora()),
-          p_note: nota.trim() || null,
-          p_merchant_name: comercio.trim() || null,
-          p_guardar_igual: guardarIgual,
-          p_id: nuevoId,
-        })
+        await fuente.ejecutar('registrar_movimiento', params)
         registrado.current = true
       } catch (e) {
         const fallo = comoError(e)
+        // No network: kept on this device, sent when it comes back (same id, never twice).
+        if (esSinRed(fallo) && alQuedarPendiente && !archivo) {
+          const o = opciones.find((x) => x.id === categoriaId)
+          const resumen = `${tipo === 'expense' ? 'Gasto' : 'Ingreso'} de ${dinero(monto)}${o ? ` en ${tituloDe(o)}` : ''}`
+          if (alQuedarPendiente({ id: nuevoId, params, resumen })) {
+            registrado.current = true
+            return
+          }
+        }
         // Only a retry after an unknown outcome (no answer, no rule) can meet
         // its own earlier save; a rule rejection stored nothing.
         if (fallo.codigo === 'ya_existe' && yaIntento.current) {
           registrado.current = true
         } else {
-          if (fallo.codigo === null) yaIntento.current = true
+          if (fallo.codigo === null || fallo.codigo === 'sin_red') yaIntento.current = true
           setError(fallo)
           setGuardando(false)
           return

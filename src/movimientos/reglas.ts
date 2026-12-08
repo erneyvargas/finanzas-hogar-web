@@ -216,6 +216,10 @@ export function traducirError(e: {
   // A duplicate key on a register means a save with this same id already
   // landed (the answer was lost on the way back): the panel takes it as saved.
   if (e.code === '23505') return new ErrorDelServidor(MENSAJE_GENERICO, 'ya_existe')
+  // No network (supabase-js reports the failed fetch in `message`): nothing is known of the save.
+  if (!e.code && /failed to fetch|networkerror|load failed|network request failed/i.test(e.message ?? '')) {
+    return new ErrorDelServidor('No hay conexión con el servidor. Revisa tu internet.', 'sin_red')
+  }
   if (e.code !== 'P0001' || !e.message) return new ErrorDelServidor(MENSAJE_GENERICO, null)
   const codigo = e.details || null
   let gemelo: Gemelo | null = null

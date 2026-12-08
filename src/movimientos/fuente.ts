@@ -208,8 +208,8 @@ export function fuenteDeMovimientosDeSupabase(
       let respuesta
       try {
         respuesta = await sb.rpc(funcion, params)
-      } catch {
-        throw traducirError({})
+      } catch (e) {
+        throw traducirError({ message: e instanceof Error ? e.message : null })
       }
       if (respuesta.error) throw traducirError(respuesta.error)
     },

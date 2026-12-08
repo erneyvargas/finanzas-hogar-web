@@ -99,6 +99,13 @@ describe('changes of a correction', () => {
 })
 
 describe('server errors', () => {
+  it('a failed fetch is told apart as no network; other failures stay generic', () => {
+    expect(traducirError({ message: 'TypeError: Failed to fetch' }).codigo).toBe('sin_red')
+    expect(traducirError({ message: 'Load failed' }).codigo).toBe('sin_red')
+    expect(traducirError({ code: '500', message: 'Failed to fetch' }).codigo).toBeNull()
+    expect(traducirError({}).codigo).toBeNull()
+  })
+
   it('a rule of the server keeps its message and its code', () => {
     const e = traducirError({ code: 'P0001', message: 'No te alcanza el saldo.', details: 'saldo_insuficiente' })
     expect(e).toBeInstanceOf(ErrorDelServidor)

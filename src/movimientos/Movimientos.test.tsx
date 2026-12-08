@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ProveedorDeSesion, type ClienteDeAuth } from '../auth/sesion'
 import { idDelRubroDeAjuste } from '../tablero/calculo'
 import { Tablero } from '../tablero/Tablero'
@@ -778,6 +778,64 @@ describe('closing the panel', () => {
 
     terminar()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('registering without network', () => {
+  afterEach(() => {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i)
+      if (k?.startsWith('movimientos-pendientes')) localStorage.removeItem(k)
+    }
+  })
+  const sinRed = () => new ErrorDelServidor('No hay conexión con el servidor. Revisa tu internet.', 'sin_red')
+
+  it('keeps the movement on the device and sends it, with the same id, once the network is back', async () => {
+    let conRed = false
+    const m = movimientos(async () => {
+      if (!conRed) throw sinRed()
+    })
+    montar(m)
+    const p = await registrarGasto()
+    await userEvent.click(guardar(p))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Movimiento guardado' })).toHaveTextContent(
+      'Sin conexión: Gasto de $12.000 en Frutas y verduras quedó en este teléfono',
+    )
+    const espera = screen.getByRole('region', { name: 'Movimientos sin enviar' })
+    expect(espera).toHaveTextContent('1 movimiento sin enviar')
+    const primero = vi.mocked(m.ejecutar).mock.calls.at(-1)![1]
+
+    conRed = true
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Movimientos sin enviar' })).toBeNull())
+    expect(vi.mocked(m.ejecutar).mock.calls.at(-1)).toEqual(['registrar_movimiento', primero])
+    await waitFor(() => expect(m.cargar).toHaveBeenCalledTimes(2))
+  })
+
+  it('a movement the server refuses later waits for the person: Guardar igual sends it again', async () => {
+    let paso = 0
+    const m = movimientos(async (_f, params) => {
+      paso += 1
+      if (paso === 1) throw sinRed()
+      if (!params.p_guardar_igual)
+        throw new ErrorDelServidor('Ya registraste «Fruver» ese día.', 'posible_duplicado', { movimientoId: 'x', fecha: '', comercio: null })
+    })
+    montar(m)
+    const p = await registrarGasto()
+    await userEvent.click(guardar(p))
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar ahora' }))
+
+    const espera = screen.getByRole('region', { name: 'Movimientos sin enviar' })
+    expect(await within(espera).findByText('Ya registraste «Fruver» ese día.')).toBeInTheDocument()
+    expect(within(espera).queryByRole('button', { name: 'Enviar ahora' })).toBeNull()
+
+    await userEvent.click(within(espera).getByRole('button', { name: 'Guardar igual' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Movimientos sin enviar' })).toBeNull())
+    expect(vi.mocked(m.ejecutar).mock.calls.at(-1)![1]).toMatchObject({ p_guardar_igual: true })
   })
 })
 

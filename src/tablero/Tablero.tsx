@@ -4,6 +4,7 @@ import { guardarEnLaPestana, leerDeLaPestana } from '../core/recordado'
 import { useSesion } from '../auth/sesion'
 import { Ajustes, Avatar } from '../ajustes/Ajustes'
 import { fotoGuardada } from '../core/preferencias'
+import { agregarPendiente, enviarPendientes, guardarIgual, leerPendientes, quitarPendiente, type Pendiente } from '../movimientos/pendientes'
 import { diaDe, mesDe, moverMes, resumenDelMes, type ResumenDelMes } from './calculo'
 import type { FuenteDelTablero } from './fuente'
 import { colorDe, dinero, nombreDelMes } from '../core/formato'
@@ -339,6 +340,53 @@ export function Tablero({
     setFactura(null)
     if (guardado) setRecarga((n) => n + 1)
   }
+  // Movements registered without network, waiting on this device.
+  const correo = usuario?.email ?? null
+  const [pendientes, setPendientes] = useState(() => leerPendientes(correo))
+  const [enviandoPendientes, setEnviandoPendientes] = useState(false)
+  const ejecutarMovimiento = movimientos?.ejecutar
+  const enviar = useCallback(async () => {
+    if (!ejecutarMovimiento || leerPendientes(correo).every((p) => p.error)) return
+    setEnviandoPendientes(true)
+    try {
+      if ((await enviarPendientes(correo, ejecutarMovimiento)) > 0) setRecarga((n) => n + 1)
+    } finally {
+      setEnviandoPendientes(false)
+    }
+  }, [correo, ejecutarMovimiento])
+  useEffect(() => {
+    const leer = () => setPendientes(leerPendientes(correo))
+    leer()
+    void enviar()
+    const alVolver = () => void enviar()
+    // Back online, back to the app, or every half minute while some wait.
+    const visible = () => {
+      if (document.visibilityState === 'visible') void enviar()
+    }
+    const cada = setInterval(() => {
+      if (leerPendientes(correo).some((p) => !p.error)) void enviar()
+    }, 30_000)
+    window.addEventListener('pendientes', leer)
+    window.addEventListener('storage', leer)
+    window.addEventListener('online', alVolver)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      clearInterval(cada)
+      window.removeEventListener('pendientes', leer)
+      window.removeEventListener('storage', leer)
+      window.removeEventListener('online', alVolver)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [correo, enviar])
+  const quedoPendiente = (p: Pendiente) => {
+    if (!agregarPendiente(correo, p)) return false
+    setEnPanel(undefined)
+    setPorCumplir(null)
+    setInicio(null)
+    setAnadido({ texto: `Sin conexión: ${p.resumen} quedó en este teléfono y se enviará al volver la señal.` })
+    return true
+  }
+
   const cerrar = (guardado: boolean, idNuevo?: string, aviso?: string) => {
     setEnPanel(undefined)
     if (guardado) setRecarga((n) => n + 1)
@@ -603,6 +651,52 @@ export function Tablero({
       </header>
 
       <main className="contenido">
+        {pendientes.length > 0 && (
+          <section className="pendientes" aria-label="Movimientos sin enviar">
+            <div className="pendientes-cabeza">
+              <span>
+                <b>
+                  {pendientes.length} {pendientes.length === 1 ? 'movimiento sin enviar' : 'movimientos sin enviar'}
+                </b>
+                {pendientes.some((p) => !p.error) && <span className="apagado"> · se envían solos al volver la conexión</span>}
+              </span>
+              {pendientes.some((p) => !p.error) && (
+                <button type="button" className="secundario" disabled={enviandoPendientes} onClick={() => void enviar()}>
+                  {enviandoPendientes ? 'Enviando…' : 'Enviar ahora'}
+                </button>
+              )}
+            </div>
+            <ul>
+              {pendientes.map((p) => (
+                <li key={p.id}>
+                  <span>{p.resumen}</span>
+                  {p.error && (
+                    <>
+                      <span className="error">{p.error}</span>
+                      <span className="pendiente-acciones">
+                        {p.codigo === 'posible_duplicado' && (
+                          <button
+                            type="button"
+                            className="secundario"
+                            onClick={() => {
+                              guardarIgual(correo, p.id)
+                              void enviar()
+                            }}
+                          >
+                            Guardar igual
+                          </button>
+                        )}
+                        <button type="button" className="secundario" onClick={() => quitarPendiente(correo, p.id)}>
+                          Descartar
+                        </button>
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {/* The tabs and, on their right, the actions: in the page's flow, so
             they never cover a row. They stay mounted while a panel is open
             (CSS hides them) so the focus can come back on close. */}
@@ -781,6 +875,8 @@ export function Tablero({
           ahora={ahora}
           alCerrar={cerrar}
           alDuplicar={duplicar}
+          // A rule's payment also moves the rule on: that one needs the server now.
+          alQuedarPendiente={porCumplir ? undefined : quedoPendiente}
         />
       )}
 
