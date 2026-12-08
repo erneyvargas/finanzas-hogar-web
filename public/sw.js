@@ -2,7 +2,12 @@
 // the pictures (account and category photos, receipts, the Google face)
 // are cached; the money data from Supabase always goes to the network, so
 // it is never served stale.
-const CACHE = 'finanzas-v1'
+const CACHE = 'finanzas-v2'
+// The built files, one cache per published version, named after the hash
+// of its entry script. Only the newest two are kept: the current one, and
+// the one a tab still open from before may ask a late chunk of.
+const ARCHIVOS = 'finanzas-archivos-'
+const VERSIONES_GUARDADAS = 2
 // Kept apart so signing out can empty it (src/core/fotosEnCache.ts).
 const FOTOS = 'finanzas-fotos-v1'
 const MAXIMO_DE_FOTOS = 200
@@ -16,7 +21,11 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE && k !== FOTOS).map((k) => caches.delete(k))))
+      .then((claves) =>
+        Promise.all(
+          claves.filter((k) => k !== CACHE && k !== FOTOS && !k.startsWith(ARCHIVOS)).map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   )
 })
@@ -67,6 +76,38 @@ function fotoDesdeCache(e, clave) {
   )
 }
 
+/** The caches of built files, oldest first (caches.keys keeps the order they were made in). */
+async function versiones() {
+  return (await caches.keys()).filter((k) => k.startsWith(ARCHIVOS))
+}
+
+/**
+ * A page from the network names its entry script: a new name is a new
+ * version, which gets its own cache, and the versions past the newest two
+ * are dropped with everything they held.
+ */
+async function notarVersion(pagina) {
+  const id = /\/assets\/index-([\w-]+)\.js/.exec(await pagina.text())?.[1]
+  if (!id) return
+  const antes = await versiones()
+  if (antes.at(-1) === ARCHIVOS + id) return
+  if (antes.includes(ARCHIVOS + id)) await caches.delete(ARCHIVOS + id)
+  await caches.open(ARCHIVOS + id)
+  const todas = await versiones()
+  await Promise.all(todas.slice(0, Math.max(0, todas.length - VERSIONES_GUARDADAS)).map((k) => caches.delete(k)))
+}
+
+// The page's version is noted while its first files already arrive: they wait for it.
+let notando = Promise.resolve()
+
+async function guardarArchivo(req, respuesta) {
+  await notando
+  const actual = await caches.open((await versiones()).at(-1) ?? ARCHIVOS + 'inicial')
+  // A file the new version shares with an older one is copied over, so it
+  // stays when the older version's cache goes.
+  if (!(await actual.match(req))) await actual.put(req, respuesta)
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
@@ -80,8 +121,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((r) => {
-          const copia = r.clone()
-          caches.open(CACHE).then((c) => c.put('./', copia))
+          if (r.ok) {
+            const copia = r.clone()
+            const texto = r.clone()
+            notando = notarVersion(texto).catch(() => {})
+            e.waitUntil(Promise.all([caches.open(CACHE).then((c) => c.put('./', copia)), notando]).catch(() => {}))
+          }
           return r
         })
         .catch(() => caches.match('./')),
@@ -91,17 +136,16 @@ self.addEventListener('fetch', (e) => {
   // Built files carry a hash in their name: once cached they never change.
   if (url.pathname.includes('/assets/')) {
     e.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ??
-          fetch(req).then((r) => {
-            if (r.ok) {
-              const copia = r.clone()
-              caches.open(CACHE).then((c) => c.put(req, copia))
-            }
-            return r
-          }),
-      ),
+      caches.match(req).then((hit) => {
+        if (hit) {
+          e.waitUntil(guardarArchivo(req, hit.clone()).catch(() => {}))
+          return hit
+        }
+        return fetch(req).then((r) => {
+          if (r.ok) e.waitUntil(guardarArchivo(req, r.clone()).catch(() => {}))
+          return r
+        })
+      }),
     )
   }
 })
