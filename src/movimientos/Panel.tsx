@@ -3,8 +3,9 @@ import { dinero, miles } from '../core/formato'
 import { diaDe, idDelRubroDeAjuste } from '../tablero/calculo'
 import { CampoConSugerencias } from './CampoConSugerencias'
 import { opcionesDeCategoria, tituloDe, usosPorCategoria } from './categorias'
+import { MESES } from '../core/formato'
 import { CampoDeFecha } from './CampoDeFecha'
-import { historialDeTextos, sugerir } from './historial'
+import { categoriasPorComercio, historialDeTextos, normalizarNombre, sugerir } from './historial'
 import type { FuenteDeFacturas } from '../facturas/fuente'
 import { problemaDelArchivo } from '../facturas/reglas'
 import type { FuenteDeMovimientos } from './fuente'
@@ -126,6 +127,11 @@ export function Panel({
   const [dia, setDia] = useState(original ? diaDe(original.fecha) : diaDe(ahora()))
   const [comercio, setComercio] = useState(desde?.comercio ?? comercioInicial ?? '')
   const [nota, setNota] = useState(desde?.nota ?? '')
+  // Date, merchant, notes and receipt rarely change: folded under «Más
+  // detalles», open from the start when the movement already brings them.
+  const [detalles, setDetalles] = useState(() => corrigiendo || !!(desde?.comercio || desde?.nota || comercioInicial))
+  /** The category the merchant put, while the person has not picked another. */
+  const [categoriaPuesta, setCategoriaPuesta] = useState<string | null>(null)
   const [saldos, setSaldos] = useState<Record<string, number | null>>({})
   const [error, setError] = useState<ErrorDelServidor | null>(null)
   const [guardando, setGuardando] = useState(false)
@@ -171,6 +177,7 @@ export function Panel({
     }
     setError(null)
     setArchivo(elegido)
+    setDetalles(true)
   }
   elegirRef.current = (f) => {
     if (!guardando && !registrado.current) elegirArchivo(f)
@@ -228,6 +235,45 @@ export function Panel({
     () => historialDeTextos((datos.historial ?? datos.movimientos).filter((m) => m.tipo === tipo)),
     [datos.historial, datos.movimientos, tipo],
   )
+
+  // «Carulla» was always Mercado: typing or picking it marks the category,
+  // unless the person chose one already.
+  const categoriaDelComercio = useMemo(
+    () => categoriasPorComercio((datos.historial ?? datos.movimientos).filter((m) => m.tipo === tipo)),
+    [datos.historial, datos.movimientos, tipo],
+  )
+  function cambiarComercio(texto: string) {
+    setComercio(texto)
+    if (categoriaId && categoriaId !== categoriaPuesta) return
+    const clave = normalizarNombre(texto)
+    const sugerida = clave ? categoriaDelComercio.get(clave) : undefined
+    const ofrecida = sugerida && opciones.some((o) => o.id === sugerida) ? sugerida : null
+    if (ofrecida) {
+      setCategoriaId(ofrecida)
+      setCategoriaPuesta(ofrecida)
+    } else if (categoriaPuesta) {
+      // The name no longer matches: the guess goes with it.
+      setCategoriaId('')
+      setCategoriaPuesta(null)
+    }
+  }
+  const elegirCategoria = (id: string) => {
+    setCategoriaId(id)
+    setCategoriaPuesta(null)
+  }
+  const puesta = categoriaPuesta && categoriaPuesta === categoriaId ? opciones.find((o) => o.id === categoriaId) : undefined
+
+  // What the folded details hold, in a few words.
+  const hoy = diaDe(ahora())
+  const resumenDeDetalles = [
+    dia !== hoy && (() => {
+      const [, m, d] = dia.split('-').map(Number)
+      return `${d} ${MESES[m - 1].slice(0, 3)}`
+    })(),
+    comercio.trim(),
+    nota.trim() && 'nota',
+    archivo && 'factura',
+  ].filter(Boolean).join(' · ')
 
   useEffect(() => {
     if (!cuentaId || cuentaId in saldos) return
@@ -438,7 +484,7 @@ export function Panel({
           categoriaId={categoriaId}
           rutaDeRespaldo={rutaDeRespaldo}
           busquedaInicial={desde ? '' : busquedaInicial}
-          alElegir={setCategoriaId}
+          alElegir={elegirCategoria}
         />
 
         <fieldset className="campo cuenta">
@@ -484,70 +530,96 @@ export function Panel({
           )}
         </fieldset>
 
-        <div className="dos-columnas">
-          <div className="campo">
-            <label htmlFor="p-fecha">Fecha</label>
-            <CampoDeFecha id="p-fecha" dia={dia} hoy={diaDe(ahora())} alCambiar={setDia} />
+        <button
+          type="button"
+          className="mas-detalles"
+          aria-expanded={detalles}
+          aria-controls="p-detalles"
+          onClick={() => setDetalles(!detalles)}
+        >
+          <span>Más detalles</span>
+          <span className="apagado resumen-detalles">
+            {resumenDeDetalles || (detalles ? '' : 'Fecha, comercio, observaciones')}
+          </span>
+          <span className="chevron" aria-hidden="true">
+            ›
+          </span>
+        </button>
+
+        {detalles && (
+          <div id="p-detalles" className="detalles">
+          <div className="dos-columnas">
+            <div className="campo">
+              <label htmlFor="p-fecha">Fecha</label>
+              <CampoDeFecha id="p-fecha" dia={dia} hoy={hoy} alCambiar={setDia} />
+            </div>
+            <div className="campo">
+              <label htmlFor="p-comercio">Comercio</label>
+              <CampoConSugerencias
+                id="p-comercio"
+                valor={comercio}
+                alCambiar={cambiarComercio}
+                sugerencias={sugerir(historial.comercios, comercio, categoriaId)}
+                nombreDeLista="Sugerencias de comercio"
+                disabled={corrigiendo}
+                ayuda={corrigiendo ? 'El comercio no se corrige desde aquí' : undefined}
+              />
+            </div>
           </div>
+
+          {puesta && (
+            <p className="apagado categoria-puesta" role="status">
+              Categoría {tituloDe(puesta)}, como las veces anteriores en {comercio.trim()}.
+            </p>
+          )}
+
           <div className="campo">
-            <label htmlFor="p-comercio">Comercio</label>
+            <label htmlFor="p-nota">Observaciones</label>
             <CampoConSugerencias
-              id="p-comercio"
-              valor={comercio}
-              alCambiar={setComercio}
-              sugerencias={sugerir(historial.comercios, comercio, categoriaId)}
-              nombreDeLista="Sugerencias de comercio"
-              disabled={corrigiendo}
-              ayuda={corrigiendo ? 'El comercio no se corrige desde aquí' : undefined}
+              id="p-nota"
+              valor={nota}
+              alCambiar={setNota}
+              sugerencias={sugerir(historial.notas, nota, categoriaId)}
+              nombreDeLista="Sugerencias de observaciones"
+              placeholder="Opcional"
             />
           </div>
-        </div>
 
-        <div className="campo">
-          <label htmlFor="p-nota">Observaciones</label>
-          <CampoConSugerencias
-            id="p-nota"
-            valor={nota}
-            alCambiar={setNota}
-            sugerencias={sugerir(historial.notas, nota, categoriaId)}
-            nombreDeLista="Sugerencias de observaciones"
-            placeholder="Opcional"
-          />
-        </div>
-
-        {ofreceFactura && (
-          <div className="campo">
-            <span className="etiqueta-de-campo">Factura o comprobante</span>
-            {archivo ? (
-              <div className="adjunto-elegido">
-                <span className="adjunto-nombre">{archivo.name}</span>
-                <button
-                  type="button"
-                  className="secundario"
-                  aria-label="Quitar la factura"
-                  disabled={guardando || registrado.current}
-                  onClick={() => setArchivo(null)}
-                >
-                  Quitar
-                </button>
-              </div>
-            ) : (
-              <label className="adjuntar">
-                <input
-                  type="file"
-                  className="sk-sr"
-                  aria-label="Factura o comprobante"
-                  accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                  disabled={guardando}
-                  onChange={(e) => {
-                    elegirArchivo(e.target.files?.[0])
-                    e.target.value = ''
-                  }}
-                />
-                <span>Adjuntar foto o PDF</span>
-                <small>Opcional · o pega una captura con Ctrl+V</small>
-              </label>
-            )}
+          {ofreceFactura && (
+            <div className="campo">
+              <span className="etiqueta-de-campo">Factura o comprobante</span>
+              {archivo ? (
+                <div className="adjunto-elegido">
+                  <span className="adjunto-nombre">{archivo.name}</span>
+                  <button
+                    type="button"
+                    className="secundario"
+                    aria-label="Quitar la factura"
+                    disabled={guardando || registrado.current}
+                    onClick={() => setArchivo(null)}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              ) : (
+                <label className="adjuntar">
+                  <input
+                    type="file"
+                    className="sk-sr"
+                    aria-label="Factura o comprobante"
+                    accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                    disabled={guardando}
+                    onChange={(e) => {
+                      elegirArchivo(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+                  <span>Adjuntar foto o PDF</span>
+                  <small>Opcional · o pega una captura con Ctrl+V</small>
+                </label>
+              )}
+            </div>
+          )}
           </div>
         )}
 

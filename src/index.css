@@ -1661,3 +1661,18 @@ button.salir-de-ajustes { width: 100%; color: var(--alerta); }
 .sk-calculado { display: inline-block; width: 115px; height: 37px; border-radius: 12px; }
 .sk-pd-conmutador { display: block; width: 271px; height: 39px; border-radius: 10px; margin-bottom: 8px; }
 .pd-pista i.skeleton { display: block; height: 100%; border-radius: inherit; }
+
+/* Register panel: the optional fields, folded under «Más detalles». */
+button.mas-detalles {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 2px; text-align: left;
+  background: transparent; color: var(--tinta); border: 0; border-top: 1px solid var(--regla); border-radius: 0;
+  font-weight: 600; font-size: 14px;
+}
+button.mas-detalles .resumen-detalles {
+  flex: 1; min-width: 0; text-align: right; font-weight: 400; font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+button.mas-detalles .chevron { font-size: 18px; line-height: 1; color: var(--grafito); transition: rotate 0.15s; }
+button.mas-detalles[aria-expanded='true'] .chevron { rotate: 90deg; }
+.detalles { display: flex; flex-direction: column; gap: 12px; }
+.categoria-puesta { margin: -4px 0 0; font-size: 13px; }

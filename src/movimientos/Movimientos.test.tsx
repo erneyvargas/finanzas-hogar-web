@@ -73,6 +73,12 @@ function montar(m: FuenteDeMovimientos, t: FuenteDelTablero = tablero(), pestana
 const panel = () => screen.getByRole('dialog')
 const guardar = (p: HTMLElement) => within(p).getByRole('button', { name: /^Guardar (gasto|ingreso)/ })
 
+/** Date, merchant, notes and receipt are folded under «Más detalles». */
+async function abrirDetalles(p: HTMLElement) {
+  const boton = within(p).getByRole('button', { name: /^Más detalles/ })
+  if (boton.getAttribute('aria-expanded') === 'false') await userEvent.click(boton)
+}
+
 async function registrarGasto() {
   await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
   const p = panel()
@@ -80,6 +86,7 @@ async function registrarGasto() {
   await userEvent.click(within(p).getByRole('button', { name: 'Más' }))
   await userEvent.type(within(p).getByRole('searchbox', { name: 'Buscar categoría' }), 'fruta')
   await userEvent.click(within(p).getByRole('button', { name: /^Frutas y verduras.*Hogar › Mercado/ }))
+  await abrirDetalles(p)
   await userEvent.type(within(p).getByLabelText('Comercio'), 'Fruver')
   return p
 }
@@ -569,6 +576,24 @@ describe('the filter panel', () => {
 })
 
 describe('registering a movement', () => {
+  it('folds date, merchant and notes under «Más detalles», summing up what they hold', async () => {
+    montar(movimientos())
+    await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
+    const p = panel()
+    const boton = within(p).getByRole('button', { name: /^Más detalles/ })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(boton).toHaveTextContent('Fecha, comercio, observaciones')
+    expect(within(p).queryByLabelText('Comercio')).toBeNull()
+
+    await userEvent.click(boton)
+    await userEvent.type(within(p).getByLabelText('Comercio'), 'Fruver')
+    await userEvent.click(within(p).getByLabelText('Fecha'))
+    await userEvent.click(within(p).getByRole('button', { name: /25 de octubre de 2026/ }))
+    await userEvent.click(boton)
+    expect(within(p).queryByLabelText('Comercio')).toBeNull()
+    expect(boton).toHaveTextContent('25 oct · Fruver')
+  })
+
   it('saves through registrar_movimiento with every field, then closes and reloads', async () => {
     const m = movimientos()
     const t = montar(m)
@@ -778,6 +803,35 @@ describe('autocomplete in the panel', () => {
     await userEvent.keyboard('{ArrowDown}{Enter}')
     expect(within(p).getByLabelText('Observaciones')).toHaveValue('Pensión jardín')
     expect(within(p).queryByRole('listbox', { name: 'Sugerencias de observaciones' })).toBeNull()
+  })
+
+  it('the merchant puts the category it always had, and a picked one stays', async () => {
+    const m = movimientos(undefined, conTextos)
+    montar(m)
+    await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
+    const p = panel()
+    await userEvent.type(within(p).getByLabelText('Valor'), '350.000')
+    await abrirDetalles(p)
+    await userEvent.type(within(p).getByLabelText('Comercio'), 'jardin infantil')
+    expect(within(p).getByRole('status')).toHaveTextContent(/como las veces anteriores en jardin infantil/)
+
+    // Another name: the guess goes with it.
+    await userEvent.type(within(p).getByLabelText('Comercio'), ' 2')
+    expect(within(p).queryByText(/como las veces anteriores/)).toBeNull()
+    await userEvent.type(within(p).getByLabelText('Comercio'), '{Backspace}{Backspace}')
+    await userEvent.click(guardar(p))
+    expect(m.ejecutar).toHaveBeenCalledWith('registrar_movimiento', expect.objectContaining({ p_category_id: 'aseo' }))
+  })
+
+  it('a category the person picked is not replaced by the merchant', async () => {
+    const m = movimientos(undefined, conTextos)
+    montar(m)
+    const p = await registrarGasto()
+    await userEvent.clear(within(p).getByLabelText('Comercio'))
+    await userEvent.type(within(p).getByLabelText('Comercio'), 'Jardín Infantil')
+    expect(within(p).queryByText(/como las veces anteriores/)).toBeNull()
+    await userEvent.click(guardar(p))
+    expect(m.ejecutar).toHaveBeenCalledWith('registrar_movimiento', expect.objectContaining({ p_category_id: 'frutas' }))
   })
 
   it('Escape hides the suggestions without closing the panel', async () => {

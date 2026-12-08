@@ -77,3 +77,30 @@ export function sugerir(indice: Indice, escrito: string, categoriaId?: string | 
     .slice(0, limite)
     .map((e) => e.texto)
 }
+
+/**
+ * For each merchant, the category it was registered with most often (ties
+ * to the most recent): «Carulla» → Mercado. Keyed by the normalized name.
+ */
+export function categoriasPorComercio(usados: TextoUsado[]): Map<string, string> {
+  const cuentas = new Map<string, Map<string, { usos: number; ultima: string }>>()
+  for (const u of usados) {
+    const clave = normalizarNombre(u.comercio)
+    if (!clave || !u.categoriaId) continue
+    const porCat = cuentas.get(clave) ?? new Map<string, { usos: number; ultima: string }>()
+    const c = porCat.get(u.categoriaId) ?? { usos: 0, ultima: u.fecha }
+    c.usos += 1
+    if (u.fecha > c.ultima) c.ultima = u.fecha
+    porCat.set(u.categoriaId, c)
+    cuentas.set(clave, porCat)
+  }
+  const resultado = new Map<string, string>()
+  for (const [clave, porCat] of cuentas) {
+    let mejor: [string, { usos: number; ultima: string }] | null = null
+    for (const e of porCat) {
+      if (!mejor || e[1].usos > mejor[1].usos || (e[1].usos === mejor[1].usos && e[1].ultima > mejor[1].ultima)) mejor = e
+    }
+    if (mejor) resultado.set(clave, mejor[0])
+  }
+  return resultado
+}
