@@ -79,6 +79,10 @@ export function CampoDeCategoria({
   const mas = useRef<HTMLButtonElement>(null)
 
   const atajos = useMemo(() => atajosDeCategoria(opciones, usos, categoriaId || null), [opciones, usos, categoriaId])
+  // Two shortcuts with one name («Transporte» of two people): each says whose it is.
+  const repetidos = new Set(
+    atajos.map(tituloDe).filter((t, i, todos) => todos.indexOf(t) !== i),
+  )
   const elegida = opciones.find((o) => o.id === categoriaId)
   const ruta = elegida ? rutaCorta(elegida) : categoriaId ? rutaDeRespaldo : null
 
@@ -112,6 +116,11 @@ export function CampoDeCategoria({
                 <Marca icono={o.icono} color={o.color} clase="insignia" />
               </span>
               <span className="atajo-texto">{tituloDe(o)}</span>
+              {repetidos.has(tituloDe(o)) && (
+                <span className="atajo-rubro" aria-hidden="true">
+                  {o.rubro}
+                </span>
+              )}
             </button>
           ))}
           <button

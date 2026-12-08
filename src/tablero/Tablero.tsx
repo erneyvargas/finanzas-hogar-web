@@ -1200,7 +1200,7 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
 
   return (
     <>
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por rubro" data-sin-flotante>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por rubro">
       {lineas.map((v) => (
         <g key={v}>
           <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--regla)" />
@@ -1214,7 +1214,8 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
         let base = H - pad.b
         const ultimo = i === meses.length - 1
         return (
-          <g key={m.mes}>
+          // Only the month on screen is kept clear of the floating «+»: the rest of the chart may sit under it.
+          <g key={m.mes} data-sin-flotante={ultimo ? '' : undefined}>
             {Object.entries(m.porRubro).map(([id, v]) => {
               const h = (v / tope) * alto
               base -= h

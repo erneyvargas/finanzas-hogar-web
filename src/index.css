@@ -1571,3 +1571,6 @@ svg text.total-de-barra { fill: var(--tinta); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) {
   .lista-v li.destacada { animation: none; background: color-mix(in srgb, var(--marca) 18%, transparent); }
 }
+
+/* Under a shortcut whose name repeats, whose it is. */
+.atajo-rubro { display: block; margin-top: -2px; font-size: 12px; line-height: 1.2; color: var(--grafito); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

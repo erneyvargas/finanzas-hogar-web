@@ -1140,6 +1140,33 @@ describe('choosing the category', () => {
     ])
   })
 
+  it('two shortcuts with the same name each say whose they are', async () => {
+    const { p } = await abrirPanel({
+      ...conArbol,
+      movimientos: [],
+      categorias: [
+        ...conArbol.categorias,
+        { id: 'aseo-auto', nombre: 'Aseo', tipo: 'expense', nivel: 'category', padreId: 'auto', color: null, viva: true, orden: 0 },
+        sub('aseo-auto-g', 'General', 'aseo-auto'),
+      ],
+    })
+    const atajos = within(p).getByRole('group', { name: '¿En qué fue?' })
+    const aseos = within(atajos).getAllByRole('button', { name: /^Aseo, de / })
+    expect(aseos.map((b) => b.querySelector('.atajo-rubro')?.textContent).sort()).toEqual(['Auto', 'Hogar'])
+    // A name that does not repeat says nothing more.
+    expect(within(atajos).getByRole('button', { name: 'Más' }).querySelector('.atajo-rubro')).toBeNull()
+  })
+
+  it('Enter in the amount with no category yet only closes the keyboard; nothing is saved or blamed', async () => {
+    const { p, m } = await abrirPanel()
+    const valor = within(p).getByLabelText('Valor')
+    expect(valor).toHaveAttribute('inputmode', 'numeric')
+    await userEvent.type(valor, '15000{Enter}')
+    expect(valor).not.toHaveFocus()
+    expect(m.ejecutar).not.toHaveBeenCalled()
+    expect(within(p).queryByRole('alert')).toBeNull()
+  })
+
   it('Más opens the picker on the first rubro; the pills switch rubro; archived and adjustment rubros never show', async () => {
     const { p } = await abrirPanel()
     const s = await abrirMas(p)

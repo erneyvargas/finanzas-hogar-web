@@ -404,12 +404,21 @@ export function Panel({
             <input
               id="p-valor"
               className="num"
-              inputMode="decimal"
+              // Pesos have no cents: digits only, a plain number pad.
+              inputMode="numeric"
+              enterKeyHint="done"
               autoComplete="off"
               placeholder="0"
               style={{ width: `${Math.max(1, montoTexto.length) + 0.3}ch` }}
               value={montoTexto}
               onChange={(e) => setMontoTexto(agrupar(e.target.value))}
+              onKeyDown={(e) => {
+                // Enter with no category yet: the keyboard goes, so the shortcuts show; with one, the form saves.
+                if (e.key === 'Enter' && !categoriaId) {
+                  e.preventDefault()
+                  e.currentTarget.blur()
+                }
+              }}
             />
           </div>
         </div>
