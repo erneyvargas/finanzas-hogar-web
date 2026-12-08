@@ -693,7 +693,7 @@ describe('loading shapes', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1)
     const ocupado = document.querySelector('[aria-busy="true"]')!
     expect(ocupado.querySelector('.cuentas')).toHaveAttribute('aria-hidden', 'true')
-    expect(ocupado.querySelectorAll('.sk-libro-fila').length).toBeGreaterThan(0)
+    expect(ocupado.querySelectorAll('.libro tbody tr:not(.grupo)').length).toBeGreaterThan(0)
     expect(screen.queryByRole('table', { name: 'Cuentas' })).toBeNull()
 
     soltar()

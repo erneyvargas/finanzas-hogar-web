@@ -351,48 +351,6 @@ button.google { background: var(--papel); color: var(--tinta); border: 1px solid
   .skeleton { animation: none; background-image: none; }
   .sk-delay, .sk-enter { animation: none; }
 }
-.esqueleto-alto { height: 287px; display: flex; flex-direction: column; }
-.esqueleto-alto > .skeleton:last-child:not(.skeleton--text) { flex: 1; height: auto !important; }
-
-/* Cuentas skeleton (src/tablero/esqueletos.tsx), measured at 1920/800/600/390px. */
-/* A column of bars: flex, so their line-box margins add up instead of collapsing. */
-.sk-ec { display: flex; flex-direction: column; align-items: flex-start; }
-.sk-cifra { height: 24px; margin-block: 4.5px; }
-.ecuacion .total .sk-cifra { height: 32px; margin-block: 5.5px; width: 175px; }
-.sk-ec1 .sk-cifra { width: 101px; }
-.sk-ec2 .sk-cifra { width: 120px; }
-.sk-libro-cab, .sk-libro-fila { display: grid; grid-template-columns: 32% 17% minmax(0, 1fr) 18%; align-items: center; border-bottom: 1px solid var(--regla); }
-.sk-libro-cab { height: 32px; }
-.sk-libro-fila { height: 55px; }
-.sk-libro-cuenta { display: flex; align-items: center; gap: 10px; padding-inline: 16px; min-width: 0; }
-.sk-libro-cuenta > .skeleton--text { flex: 0 1 auto; }
-.sk-cara { width: 30px; height: 30px; border-radius: 8px; flex: none; }
-.sk-libro-grupo { display: flex; align-items: center; height: 36px; padding: 0 16px; background: var(--fondo); border-bottom: 1px solid var(--regla); }
-@media (max-width: 640px) {
-  .sk-cifra { height: 19px; margin-block: 3.5px; }
-  .sk-ec1 .sk-cifra { width: 78px; }
-  .sk-ec2 .sk-cifra { width: 93px; }
-  .sk-libro-cab { display: none; }
-  .sk-libro-fila { grid-template-columns: minmax(0, 1fr) auto; height: 58px; padding-right: 12px; }
-  .sk-libro-cuenta { padding-inline: 12px 0; }
-  .sk-libro-fila > :nth-child(2), .sk-libro-fila > :nth-child(3) { display: none; }
-  .sk-libro-fila > :last-child { width: 70px !important; margin-inline: 0 !important; }
-  .sk-libro-grupo { height: 34px; padding: 0 12px; }
-}
-
-/* Por vencer skeleton: the summary block is as wide as the real one (184px). */
-.sk-pv-resumen { width: 184px; }
-.sk-conmutador { width: 146px; height: 35px; border-radius: 10px; margin-left: auto; }
-.sk-dia { aspect-ratio: 1 / 1; border-radius: 8px; }
-.lista-reglas li.sk-regla { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px; }
-
-/* App shell skeleton: the top bar's month selector and «Salir». */
-.sk-barra-mes { width: 191px; height: 38px; border-radius: 12px; }
-.sk-barra-salir { width: 60px; height: 43px; border-radius: 12px; }
-@media (max-width: 900px) {
-  .sk-barra-mes { order: 3; width: 181px; }
-  .sk-barra-salir { order: 2; }
-}
 .fallo { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 
 /* Movements by day (option A of the list proposals). */
@@ -1654,3 +1612,52 @@ button.salir-de-ajustes { width: 100%; color: var(--alerta); }
   :root:not([data-tema='claro']) .celda[style*='--f'] { background: color-mix(in srgb, var(--c) calc(var(--f) * 0.55%), transparent); }
 }
 :root[data-tema='oscuro'] .celda[style*='--f'] { background: color-mix(in srgb, var(--c) calc(var(--f) * 0.55%), transparent); }
+
+/* Skeletons built from the real components' own elements (esqueletos.tsx). */
+.sk-t { display: inline-block; height: 0.68em; max-width: 100%; vertical-align: baseline; border-radius: 5px; }
+.sk-grafico { display: inline-block; width: 100%; vertical-align: baseline; aspect-ratio: 320 / 220; border-radius: 8px; }
+.leyenda-tendencia i.skeleton { border-radius: 3px; }
+.sk-boton { display: inline-block; height: 35px; border-radius: 12px; flex: none; }
+.sk-boton + .sk-boton { margin-left: 0; }
+/* The ring of Anillo: radius 128 ± 15 in a 340 box. */
+.sk-anillo {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: color-mix(in srgb, var(--sk-ink) 14%, transparent);
+  mask: radial-gradient(closest-side, transparent 66.4%, #000 66.5% 84.1%, transparent 84.2%);
+}
+.sk-pc-cat {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center;
+  padding: 10px 12px; border-radius: 12px; background: var(--fondo); border: 1px solid transparent;
+}
+.sk-pildora { width: 42px; height: 19px; border-radius: 999px; }
+.sk-pc-cat .pc-barra { background-color: color-mix(in srgb, var(--sk-ink) 14%, transparent); }
+.sk-celda { display: inline-block; width: 84px; height: 21px; vertical-align: middle; }
+.sk-fila { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px; }
+.sk-fila .cara-de-rubro, .sk-fila .cara { background-color: color-mix(in srgb, var(--sk-ink) 14%, transparent); }
+.sk-mas-acciones { width: 32px; height: 40px; }
+.sk-campo { display: block; border-radius: 12px; }
+.sk-buscar { flex: 1; min-width: 0; height: 44px; }
+.sk-abrir-filtros { display: none; }
+.skeleton.buscar-rubro { height: 35px; border: 0; padding: 0; }
+.sk-segmentos { display: block; height: 46px; width: 224px; border: 0; padding: 0; border-radius: 999px; }
+.sk-orden { display: inline-block; align-self: center; width: 196px; height: 36px; border-radius: 999px; }
+.rubros .skeleton.caja { border: 0; }
+@media (max-width: 900px) {
+  .sk-abrir-filtros { display: block; flex: none; width: 94px; height: 44px; }
+}
+@media (max-width: 640px) {
+  .sk-segmentos { width: 100%; }
+}
+.leyenda-calendario i.skeleton { width: 13px; height: 13px; border-radius: 4px; }
+.leyenda-calendario:has(> span > .skeleton) { min-height: 16.6px; } /* the real one's «8» sample sets its line */
+.sk-linea { display: block; font-style: normal; }
+.sk-pagar { display: inline-block; width: 54px; height: 29px; border-radius: 12px; }
+.sk-nueva-regla { width: 153px; height: 43px; }
+.cal-leyenda i.skeleton { border-radius: 50%; }
+.cal-semanas-rotulos .sk-t { display: inline-block; }
+.sk-cifra-linea { line-height: var(--lh); }
+.sk-deslizador { flex: 1; min-width: 0; height: 8px; margin-block: 8px; border-radius: 999px; }
+.sk-campo-caja { display: inline-block; width: 150px; height: 38px; border-radius: 10px; }
+.sk-calculado { display: inline-block; width: 115px; height: 37px; border-radius: 12px; }
+.sk-pd-conmutador { display: block; width: 271px; height: 39px; border-radius: 10px; margin-bottom: 8px; }
+.pd-pista i.skeleton { display: block; height: 100%; border-radius: inherit; }

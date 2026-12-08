@@ -16,6 +16,16 @@ import type { FuenteDelPlan } from '../deudas/fuente'
 import type { FuenteDeFacturas } from '../facturas/fuente'
 
 const pausa = (ms = 400) => new Promise<void>((listo) => setTimeout(listo, ms))
+/**
+ * `?esqueleto` in the URL: the data never arrives, so each tab stays on its
+ * loading shape (to compare it with the real one); `?esqueleto=inicio` also
+ * holds the session, for the app shell's, and `?esqueleto=panel` only an
+ * account's movements, for the account panel's.
+ */
+const esqueleto = new URLSearchParams(location.search).get('esqueleto')
+const nunca = () => new Promise<never>(() => {})
+/** `?esqueleto=panel`: everything loads but an account's movements. */
+const congelarTodo = esqueleto !== null && esqueleto !== 'panel'
 const dos = (n: number) => String(n).padStart(2, '0')
 const hoy = new Date()
 /** `YYYY-MM` of [atras] months before this one. */
@@ -31,9 +41,12 @@ const diaDesdeHoy = (dias: number) => {
 
 /** `#salir` in the URL opens the sign-in screen instead. */
 export const auth = {
-  getSession: async () => ({
-    data: { session: location.hash.includes('salir') ? null : { user: { email: 'demo@example.com' } } },
-  }),
+  getSession: async () => {
+    if (esqueleto === 'inicio') await nunca()
+    return {
+      data: { session: location.hash.includes('salir') ? null : { user: { email: 'demo@example.com' } } },
+    }
+  },
   onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
   signInWithPassword: async () => ({ error: null }),
   signInWithOAuth: async () => ({ error: null }),
@@ -101,7 +114,7 @@ for (let atras = 5; atras >= 0; atras--) {
 }
 const tipoDeCuenta = (id: string) => CUENTAS.find((c) => c.id === id)!.tipo
 
-export const tablero: FuenteDelTablero = {
+const tableroReal: FuenteDelTablero = {
   cargar: async () => ({
     hogarId: 'demo',
     datos: {
@@ -139,7 +152,7 @@ const CATEGORIAS_DE_MOVIMIENTO: CategoriaDeMovimiento[] = [
   }),
 ]
 
-export const movimientos: FuenteDeMovimientos = {
+const movimientosReal: FuenteDeMovimientos = {
   cargar: async (mes) => ({
     hogarId: 'demo',
     movimientos: MOVIMIENTOS.filter((m) => m.fecha.startsWith(mes)),
@@ -159,7 +172,7 @@ export const movimientos: FuenteDeMovimientos = {
   ejecutar: async () => pausa(),
 }
 
-export const cuentas: FuenteDeCuentas = {
+const cuentasReal: FuenteDeCuentas = {
   cargar: async () => ({
     hogarId: 'demo',
     cuentas: CUENTAS.map((c) => ({
@@ -187,7 +200,7 @@ const regla = (r: Partial<Regla> & Pick<Regla, 'id' | 'nombre' | 'monto' | 'prox
   frecuencia: 'monthly', diaDelMes: Number(r.proximaFecha.slice(8)), avisoDias: 3, categoriaId: null, color: null, ...r,
 })
 
-export const porVencer: FuenteDePorVencer = {
+const porVencerReal: FuenteDePorVencer = {
   cargar: async () => ({
     hogarId: 'demo',
     reglas: [
@@ -211,7 +224,7 @@ export const porVencer: FuenteDePorVencer = {
   },
 }
 
-export const deudas: FuenteDelPlan = {
+const deudasReal: FuenteDelPlan = {
   cargar: async () => ({
     sobrante: 850_000,
     deudas: [
@@ -228,3 +241,18 @@ export const facturas: FuenteDeFacturas = {
   leer: async () => pausa(),
   consultar: async () => ({ estado: 'failed', error: 'La demo no lee facturas.', ocr: null, qr: null, items: [] }),
 }
+
+/** [f] with its loading held while `?esqueleto` is in the URL. */
+function congelada<F extends { cargar: (...a: never[]) => Promise<unknown> }>(f: F): F {
+  if (!congelarTodo) return f
+  return { ...f, cargar: (async (...a: never[]) => {
+    await nunca()
+    return f.cargar(...a)
+  }) as F['cargar'] }
+}
+export const tablero = congelada(tableroReal)
+export const movimientos = congelada(movimientosReal)
+export const cuentas: FuenteDeCuentas =
+  esqueleto === 'panel' ? { ...cuentasReal, movimientos: () => nunca() } : congelada(cuentasReal)
+export const porVencer = congelada(porVencerReal)
+export const deudas = congelada(deudasReal)

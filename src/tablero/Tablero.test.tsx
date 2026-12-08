@@ -589,7 +589,7 @@ describe('the Por vencer tab', () => {
     const ocupado = document.querySelector('[aria-busy="true"]')!
     expect(ocupado.querySelector('.por-vencer')).toHaveAttribute('aria-hidden', 'true')
     // The calendar of November 2026: 6 empty cells before day 1, then 30 days.
-    expect(ocupado.querySelectorAll('.sk-dia')).toHaveLength(30)
+    expect(ocupado.querySelectorAll('.cal-dia:not(.vacio)')).toHaveLength(30)
     expect(ocupado.querySelectorAll('.cal-dia.vacio')).toHaveLength(6)
     expect(screen.queryByRole('group', { name: 'Calendario de noviembre' })).toBeNull()
 

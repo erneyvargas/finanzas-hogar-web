@@ -24,7 +24,7 @@ import type { FuenteDePorVencer } from '../porvencer/fuente'
 import { porPagarEn30Dias, vencimientos, type DatosDePorVencer, type Vencimiento } from '../porvencer/reglas'
 import { PanelDeRegla } from '../recurrentes/PanelDeRegla'
 import { ErrorDelServidor } from '../movimientos/reglas'
-import { EsqueletoDeCuentas, EsqueletoDelPlan, EsqueletoPorVencer } from './esqueletos'
+import { EsqueletoDeCuentas, EsqueletoDelPlan, EsqueletoDeMovimientos, EsqueletoDeResumen, EsqueletoPorVencer } from './esqueletos'
 import { PlanDeDeudas } from '../deudas/PlanDeDeudas'
 import type { DatosDelPlan, FuenteDelPlan } from '../deudas/fuente'
 import { Ayuda } from '../core/ui/Ayuda'
@@ -865,43 +865,13 @@ function Fallo({ texto, alReintentar }: { texto: string; alReintentar: () => voi
  * 44px and rows 62px. Below 900px the grid is one column, as the real one.
  */
 function Esqueleto({ mes, conResumen, conLista }: { mes: string; conResumen: boolean; conLista: boolean }) {
-  const pequena = (
-    <div className="tarjeta" aria-hidden="true">
-      <span className="skeleton skeleton--text sk-w40" style={{ ['--sk-line' as string]: '19px', marginBottom: 15 }} />
-      <span className="skeleton sk-w65" style={{ height: 40, marginBottom: 8 }} />
-      <span className="skeleton skeleton--text sk-w80" style={{ ['--sk-line' as string]: '18px' }} />
-    </div>
-  )
   return (
     <div aria-busy="true" className="sk-delay">
       <p role="status" className="sk-sr">
         Cargando {nombreDelMes(mes)}…
       </p>
-      {conResumen && (
-        <div className="rejilla">
-          {pequena}
-          <div className="tarjeta esqueleto-alto" aria-hidden="true">
-            <span className="skeleton skeleton--text sk-w40" style={{ ['--sk-line' as string]: '19px', marginBottom: 15 }} />
-            <span className="skeleton" style={{ height: 200 }} />
-          </div>
-          {pequena}
-          <div className="tarjeta completa esqueleto-alto" aria-hidden="true">
-            <span className="skeleton skeleton--text sk-w30" style={{ ['--sk-line' as string]: '19px', marginBottom: 15 }} />
-            {[100, 80, 65].map((w) => (
-              <span key={w} className={`skeleton skeleton--text sk-w${w}`} style={{ ['--sk-line' as string]: '37px' }} />
-            ))}
-          </div>
-        </div>
-      )}
-      {conLista && (
-        <div className="tarjeta movimientos" aria-hidden="true">
-          <span className="skeleton skeleton--text sk-w30" style={{ ['--sk-line' as string]: '19px', marginBottom: 15 }} />
-          <span className="skeleton" style={{ height: 44, marginBottom: 14 }} />
-          {[65, 80, 50, 70].map((w, i) => (
-            <span key={i} className={`skeleton skeleton--text sk-w${w}`} style={{ ['--sk-line' as string]: '62px' }} />
-          ))}
-        </div>
-      )}
+      {conResumen && <EsqueletoDeResumen />}
+      {conLista && <EsqueletoDeMovimientos mes={mes} />}
     </div>
   )
 }
