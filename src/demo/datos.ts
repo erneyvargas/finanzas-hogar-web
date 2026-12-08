@@ -195,6 +195,7 @@ export const porVencer: FuenteDePorVencer = {
       regla({ id: 'r3', nombre: 'Netflix', monto: 44_900, proximaFecha: diaDesdeHoy(-2), avisoDias: 2, cuentaId: 'visa', categoriaId: 's-streaming', color: 'mostaza' }),
       regla({ id: 'r4', nombre: 'EPM', monto: 287_400, proximaFecha: diaDesdeHoy(11), avisoDias: 5, cuentaId: 'banco', categoriaId: 's-servicios', color: 'musgo' }),
       regla({ id: 'r5', nombre: 'Gimnasio', monto: 99_000, proximaFecha: diaDesdeHoy(18), cuentaId: 'nequi' }),
+      regla({ id: 'r6', nombre: 'Seguro del carro', monto: 1_450_000, proximaFecha: diaDesdeHoy(11), cuentaId: 'nequi', color: 'marino' }),
     ],
     tarjetas: [{ id: 'visa', nombre: 'Visa Oro', diaDePago: 3, deuda: 1_320_500, extracto: null }],
     cuentas: CUENTAS.map((c) => ({ id: c.id, nombre: c.nombre, principal: !!c.principal })),

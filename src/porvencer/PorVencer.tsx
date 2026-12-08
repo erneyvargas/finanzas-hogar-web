@@ -171,9 +171,17 @@ export function PorVencer({
             </p>
             {porConfirmar.length > 0 && <p className="pv-sub">+ {porConfirmar.join(', ')} por confirmar</p>}
             {quedan.map((q) => (
-              <p key={q.cuentaId} className="pv-sub">
-                quedarían <b className={`num ${q.queda < 0 ? 'urgente' : ''}`}>{conSigno(q.queda)}</b> en {cuenta(q.cuentaId)}
-              </p>
+              q.queda < 0 ? (
+                // Short of money: said as a warning, not as a negative balance to decode.
+                <p key={q.cuentaId} className="pv-sub pv-no-alcanza">
+                  <span aria-hidden="true">⚠ </span>No alcanza en {cuenta(q.cuentaId)}: faltarían{' '}
+                  <b className="num urgente">{dinero(-q.queda)}</b>
+                </p>
+              ) : (
+                <p key={q.cuentaId} className="pv-sub">
+                  quedarían <b className="num">{conSigno(q.queda)}</b> en {cuenta(q.cuentaId)}
+                </p>
+              )
             ))}
           </div>
           <div className="conmutador" role="group" aria-label="Periodo">

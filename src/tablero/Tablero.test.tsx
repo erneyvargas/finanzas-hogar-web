@@ -680,8 +680,8 @@ describe('the Por vencer tab', () => {
     const resumen = screen.getByRole('region', { name: 'Falta pagar en noviembre' })
     expect(within(resumen).getAllByText('$493.920').length).toBeGreaterThan(0)
     expect(within(resumen).getByText('+ agua por confirmar')).toBeInTheDocument()
-    const quedan = within(resumen).getAllByText(/quedarían/)
-    expect(quedan.map((q) => q.textContent)).toEqual(['quedarían $3.025.422 en Nómina', 'quedarían −$51.250 en Efectivo'])
+    const quedan = within(resumen).getAllByText(/quedarían|faltarían/)
+    expect(quedan.map((q) => q.textContent)).toEqual(['quedarían $3.025.422 en Nómina', '⚠ No alcanza en Efectivo: faltarían $51.250'])
 
     await userEvent.click(within(resumen).getByRole('button', { name: '30 días' }))
 

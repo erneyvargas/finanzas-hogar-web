@@ -653,6 +653,9 @@ button.registrar-flotante { display: none; }
   .menu-de-la-barra { display: block; }
   /* As wide as ⋯, on the left, so the month sits in the true middle. */
   .barra::before { content: ''; width: 44px; flex: none; }
+  /* Tabs with no month (Por vencer, Deudas): the name on the left, ⋯ on the right. */
+  .barra:not(:has(.selector-mes))::before { display: none; }
+  .barra:not(:has(.selector-mes)) .marca-texto { display: block; padding-left: 12px; font-size: 18px; }
   /* What matters day to day first: what there is and what is left. */
   .rejilla .tarjeta-ingresos { order: -1; }
   .contenido { padding-top: 12px; }
@@ -1038,7 +1041,7 @@ button.intercambio {
 .pv-total { font-size: 34px; font-weight: 800; line-height: 1.1; margin: 2px 0; }
 .conmutador { margin-left: auto; display: inline-flex; border: 1px solid var(--borde); border-radius: 10px; overflow: hidden; }
 .conmutador button { border-radius: 0; background: transparent; color: var(--tinta); padding: 8px 12px; font-size: 14px; }
-.conmutador button[aria-pressed='true'] { background: var(--tinta); color: var(--papel); }
+.conmutador button[aria-pressed='true'] { background: var(--marca); color: var(--sobre-marca); font-weight: 700; }
 .cal-rejilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 14px; }
 .cal-dsem { font-size: 12px; font-weight: 700; color: var(--grafito); text-align: center; padding-bottom: 4px; }
 .cal-dia {
@@ -1050,8 +1053,9 @@ button.intercambio {
 .cal-dia.hoy { outline: 2px solid var(--tinta); outline-offset: -2px; color: var(--tinta); font-weight: 700; }
 .cal-dia.pasado { opacity: 0.6; }
 .cal-bolas { position: absolute; inset: 14px 2px 2px; display: flex; align-items: center; justify-content: center; gap: 2px; }
+/* Never wider than its day: two big amounts on one day shrink to fit, still round. */
 button.bola {
-  width: var(--s); height: var(--s); flex: none; padding: 0; border: 0; border-radius: 50%;
+  width: min(var(--s), 100%); height: auto; aspect-ratio: 1; max-height: 100%; flex: 0 1 auto; min-width: 6px; padding: 0; border: 0; border-radius: 50%;
   background: var(--c); cursor: pointer; transition: scale 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 button.bola:hover, button.bola:focus-visible, button.bola.encendida { scale: 1.18; }
@@ -1060,7 +1064,7 @@ button.bola-rayado { background: transparent; border: 2px dashed var(--c); }
 .cal-sin-fecha { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
 .cal-semanas { display: grid; grid-template-rows: 36px; gap: 4px; align-items: end; height: 36px; margin-top: 12px; }
 .cal-semanas > span { display: block; min-height: 2px; background: var(--regla); border-radius: 4px 4px 0 0; }
-.cal-semanas > span.cargada { background: var(--tinta); }
+.cal-semanas > span.cargada { background: var(--marca); }
 .cal-semanas-pie { margin: 4px 0 0; font-size: 13px; color: var(--grafito); }
 .cal-semanas-rotulos { display: grid; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--grafito); text-align: center; }
 .cal-semanas-rotulos span { display: grid; line-height: 1.3; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1550,3 +1554,4 @@ svg text.total-de-barra { fill: var(--tinta); font-size: 11px; }
 .leyenda-tendencia { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--grafito); }
 .leyenda-tendencia li { display: inline-flex; align-items: center; gap: 6px; }
 .leyenda-tendencia i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.pv-no-alcanza { color: var(--tinta); }
