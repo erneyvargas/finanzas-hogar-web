@@ -286,6 +286,25 @@ describe('searching every month', () => {
     expect(await within(lista).findByText('Nada más con «nequí».')).toBeInTheDocument()
   })
 
+  it('a full page offers older ones, asked from where it ended; it sums what came', async () => {
+    const fila = (i: number) => ({ ...viejo, id: `v${i}`, fecha: `2025-0${1 + (i % 8)}-12T15:00:00Z`, monto: 1000 })
+    const primera = Array.from({ length: 60 }, (_, i) => fila(i))
+    const m = movimientos()
+    m.buscar = vi.fn(async (_q, desde = 0) => (desde === 0 ? primera : [fila(60), fila(61)]))
+    montar(m)
+    const lista = await screen.findByRole('region', { name: 'Movimientos de octubre' })
+    await userEvent.type(within(lista).getByRole('searchbox', { name: 'Buscar movimientos' }), 'aguacate')
+    await userEvent.click(within(lista).getByRole('button', { name: /en todos los meses/ }))
+    const otros = await within(lista).findByRole('region', { name: 'En otros meses' })
+    expect(otros).toHaveTextContent('60 movimientos · gastos $60.000 · hay más, más antiguos')
+
+    await userEvent.click(within(otros).getByRole('button', { name: 'Ver más antiguos' }))
+    expect(m.buscar).toHaveBeenLastCalledWith({ texto: 'aguacate', cuentaIds: [], categoriaIds: [] }, 60)
+    await waitFor(() => expect(within(otros).getAllByRole('listitem')).toHaveLength(62))
+    expect(otros).toHaveTextContent('62 movimientos · gastos $62.000')
+    expect(within(otros).queryByRole('button', { name: 'Ver más antiguos' })).toBeNull()
+  })
+
   it('without a server search there is no button', async () => {
     montar(movimientos())
     const lista = await screen.findByRole('region', { name: 'Movimientos de octubre' })

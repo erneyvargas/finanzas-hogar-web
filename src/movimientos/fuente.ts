@@ -22,9 +22,10 @@ export interface FuenteDeMovimientos {
   factura?(reciboId: string): Promise<EnlaceDeFactura>
   /**
    * Movements of every month whose merchant or note holds the text, or whose
-   * account or category is one of the given; newest first, at most `LIMITE_DE_BUSQUEDA`.
+   * account or category is one of the given; newest first, a page of at most
+   * `LIMITE_DE_BUSQUEDA` from the [desde]-th one.
    */
-  buscar?(consulta: ConsultaEnTodo): Promise<FilaDeMovimiento[]>
+  buscar?(consulta: ConsultaEnTodo, desde?: number): Promise<FilaDeMovimiento[]>
 }
 
 export interface ConsultaEnTodo {
@@ -76,7 +77,7 @@ export function fuenteDeMovimientosDeSupabase(
   hogar: () => Promise<string>,
 ): FuenteDeMovimientos {
   return {
-    async buscar(consulta) {
+    async buscar(consulta, desde = 0) {
       const filtro = filtroDeBusqueda(consulta)
       if (!filtro) return []
       const hogarId = await hogar()
@@ -89,7 +90,9 @@ export function fuenteDeMovimientosDeSupabase(
         .in('kind', ['expense', 'income'])
         .or(filtro)
         .order('occurred_at', { ascending: false })
-        .limit(LIMITE_DE_BUSQUEDA)
+        // Same date, by id: pages that do not overlap.
+        .order('id')
+        .range(desde, desde + LIMITE_DE_BUSQUEDA - 1)
       if (error) throw error
       return (data ?? []).map((m) => ({
         id: m.id,

@@ -1695,3 +1695,7 @@ button.mas-detalles[aria-expanded='true'] .chevron { rotate: 90deg; }
 .repetir .num { font-size: 13px; }
 .monto-sugerido { margin: -4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; }
 .monto-sugerido button.enlace { font-size: 13px; }
+
+/* Search in every month: what came, and the next page on request. */
+.en-otros-meses .resumen-de-busqueda { margin: 0 0 6px; }
+.en-otros-meses button.ver-mas { margin-top: 8px; width: 100%; }

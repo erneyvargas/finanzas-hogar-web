@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { dinero, MESES } from '../core/formato'
 import { diaDe } from '../tablero/calculo'
 import { consultaPara } from './filtros'
-import type { ConsultaEnTodo } from './fuente'
+import { LIMITE_DE_BUSQUEDA, type ConsultaEnTodo } from './fuente'
 import { rutaDeCategoria, type DatosDeMovimientos, type FilaDeMovimiento } from './reglas'
 
 /** `12 oct 2025` */
@@ -25,18 +25,39 @@ export function BusquedaEnTodo({
   texto: string
   mes: string
   datos: DatosDeMovimientos
-  alBuscar: (consulta: ConsultaEnTodo) => Promise<FilaDeMovimiento[]>
+  alBuscar: (consulta: ConsultaEnTodo, desde?: number) => Promise<FilaDeMovimiento[]>
   alElegir: (m: FilaDeMovimiento) => void
 }) {
   const [estado, setEstado] = useState<'quieto' | 'buscando' | 'fallo' | FilaDeMovimiento[]>('quieto')
+  /** How many the server gave so far (the month on screen included), and whether a full page came. */
+  const [leidos, setLeidos] = useState(0)
+  const [hayMas, setHayMas] = useState(false)
+  const [masEstado, setMasEstado] = useState<'quieto' | 'buscando' | 'fallo'>('quieto')
 
   async function buscar() {
     setEstado('buscando')
     try {
       const filas = await alBuscar(consultaPara(texto, datos))
+      setLeidos(filas.length)
+      setHayMas(filas.length >= LIMITE_DE_BUSQUEDA)
       setEstado(filas.filter((f) => !diaDe(f.fecha).startsWith(mes)))
     } catch {
       setEstado('fallo')
+    }
+  }
+
+  async function verMas() {
+    if (!Array.isArray(estado)) return
+    setMasEstado('buscando')
+    try {
+      const filas = await alBuscar(consultaPara(texto, datos), leidos)
+      const vistos = new Set(estado.map((f) => f.id))
+      setLeidos(leidos + filas.length)
+      setHayMas(filas.length >= LIMITE_DE_BUSQUEDA)
+      setEstado([...estado, ...filas.filter((f) => !diaDe(f.fecha).startsWith(mes) && !vistos.has(f.id))])
+      setMasEstado('quieto')
+    } catch {
+      setMasEstado('fallo')
     }
   }
 
@@ -62,11 +83,19 @@ export function BusquedaEnTodo({
     return m.comercio?.trim() || m.nota?.trim() || hoja || 'Movimiento'
   }
   const cuenta = (id: string) => datos.cuentas.find((c) => c.id === id)?.nombre ?? 'Cuenta'
+  const gastado = estado.reduce((s, m) => s + (m.tipo === 'expense' ? m.monto : 0), 0)
   return (
     <section className="en-otros-meses" aria-label="En otros meses">
       <h3>En otros meses</h3>
+      {estado.length > 0 && (
+        <p className="nota resumen-de-busqueda">
+          {estado.length} {estado.length === 1 ? 'movimiento' : 'movimientos'}
+          {gastado > 0 && <> · gastos {dinero(gastado)}</>}
+          {hayMas && ' · hay más, más antiguos'}
+        </p>
+      )}
       {estado.length === 0 ? (
-        <p className="nota">Nada más con «{texto}».</p>
+        !hayMas && <p className="nota">Nada más con «{texto}».</p>
       ) : (
         <ul>
           {estado.map((m) => (
@@ -90,6 +119,11 @@ export function BusquedaEnTodo({
             </li>
           ))}
         </ul>
+      )}
+      {hayMas && (
+        <button type="button" className="secundario ver-mas" disabled={masEstado === 'buscando'} onClick={() => void verMas()}>
+          {masEstado === 'buscando' ? 'Buscando…' : masEstado === 'fallo' ? 'No se pudo. Reintentar' : 'Ver más antiguos'}
+        </button>
       )}
     </section>
   )

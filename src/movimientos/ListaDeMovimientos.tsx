@@ -112,7 +112,7 @@ export function ListaDeMovimientos({
   /** With it, a row with a receipt offers «Ver factura» in its menu. */
   alVerFactura?: (m: FilaDeMovimiento, titulo: string) => void
   /** With it, a search can look in every month, not only this one. */
-  alBuscarEnTodo?: (consulta: ConsultaEnTodo) => Promise<FilaDeMovimiento[]>
+  alBuscarEnTodo?: (consulta: ConsultaEnTodo, desde?: number) => Promise<FilaDeMovimiento[]>
 }) {
   // F5 keeps the filters: they are remembered for this tab. The chosen
   // days only come back for the month they belong to.

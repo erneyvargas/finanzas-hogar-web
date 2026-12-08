@@ -166,13 +166,13 @@ const movimientosReal: FuenteDeMovimientos = {
     historial: MOVIMIENTOS.slice(-80).map((m) => ({ tipo: m.tipo, comercio: m.comercio, nota: m.nota, categoriaId: m.categoriaId, fecha: m.fecha, monto: m.monto, cuentaId: m.cuentaId })),
   }),
   saldo: async (id) => CUENTAS.find((c) => c.id === id)?.saldo ?? null,
-  buscar: async ({ texto, cuentaIds, categoriaIds }) => {
+  buscar: async ({ texto, cuentaIds, categoriaIds }, desde = 0) => {
     await pausa()
     const t = texto.toLowerCase()
     return [...MOVIMIENTOS]
       .filter((m) => [m.comercio, m.nota].some((x) => x?.toLowerCase().includes(t)) || cuentaIds.includes(m.cuentaId) || (m.categoriaId !== null && categoriaIds.includes(m.categoriaId)))
       .sort((a, b) => b.fecha.localeCompare(a.fecha))
-      .slice(0, 60)
+      .slice(desde, desde + 60)
   },
   ejecutar: async () => pausa(),
 }
