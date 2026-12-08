@@ -586,7 +586,10 @@ export function Tablero({
             disabled={!lista}
             onClick={() => abrir(null)}
           >
-            <span aria-hidden="true">+</span>
+            {/* Drawn, not typed: a font's «+» sits off the middle. */}
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+              <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+            </svg>
           </button>
         )}
         {error && <Fallo texto={error} alReintentar={reintentar} />}

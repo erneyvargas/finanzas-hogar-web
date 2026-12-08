@@ -594,7 +594,7 @@ button.registrar-flotante { display: none; }
   button.registrar-flotante {
     display: grid; place-items: center; position: fixed; z-index: 9; right: 16px;
     bottom: calc(56px + 16px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; padding: 0;
-    border-radius: 18px; font-size: 30px; font-weight: 600; box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+    border-radius: 18px; line-height: 0; box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
   }
   /* Room for the bar and the button under the last row. */
   .contenido { padding-bottom: calc(56px + 88px + env(safe-area-inset-bottom, 0px)); }
