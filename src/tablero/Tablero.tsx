@@ -471,6 +471,20 @@ export function Tablero({
     elegirPestana(pestanas[destino].id)
     e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[destino]?.focus()
   }
+  // The floating «+» steps aside while the page goes down (it covered the
+  // chart's current month) and comes back as soon as it goes up.
+  const [flotanteOculto, setFlotanteOculto] = useState(false)
+  useEffect(() => {
+    let antes = window.scrollY
+    const alMover = () => {
+      const ahora = window.scrollY
+      if (Math.abs(ahora - antes) < 8) return
+      setFlotanteOculto(ahora > antes && ahora > 80)
+      antes = ahora
+    }
+    window.addEventListener('scroll', alMover, { passive: true })
+    return () => window.removeEventListener('scroll', alMover)
+  }, [])
   const porPagar = datosPorVencer ? porPagarEn30Dias(vencimientos(datosPorVencer, diaDeHoy), diaDeHoy).length : 0
 
   return (
@@ -503,9 +517,15 @@ export function Tablero({
           </span>
         )}
         <span className="apagado correo">{usuario?.email}</span>
-        <button className="secundario" onClick={() => void salir()}>
+        <button className="secundario salir" onClick={() => void salir()}>
           Salir
         </button>
+        {/* Phone: Salir and «Desde factura» go into ⋯, so the month shares the top row. */}
+        <MenuDeLaBarra
+          correo={usuario?.email ?? null}
+          alDesdeFactura={movimientos && facturas && lista ? abrirFactura : undefined}
+          alSalir={() => void salir()}
+        />
       </header>
 
       <main className="contenido">
@@ -525,7 +545,8 @@ export function Tablero({
                     tabIndex={pestana === p.id ? 0 : -1}
                     onClick={() => elegirPestana(p.id)}
                   >
-                    {p.nombre}
+                    <span className="glifo icono-pestana" data-glifo={p.glifo} aria-hidden="true" />
+                    <span className="nombre-pestana">{p.nombre}</span>
                     {p.id === 'porvencer' && porPagar > 0 && <span className="insignia-de-pestana">{porPagar}</span>}
                   </button>
                 ))}
@@ -559,7 +580,12 @@ export function Tablero({
         )}
         {/* Phone: the same «+ Registrar» as a floating button, reachable from anywhere in a long list (CSS shows it). */}
         {movimientos && (
-          <button className="registrar-flotante" aria-label="Registrar movimiento" disabled={!lista} onClick={() => abrir(null)}>
+          <button
+            className={`registrar-flotante${flotanteOculto ? ' oculto' : ''}`}
+            aria-label="Registrar movimiento"
+            disabled={!lista}
+            onClick={() => abrir(null)}
+          >
             <span aria-hidden="true">+</span>
           </button>
         )}
@@ -775,12 +801,79 @@ function Esqueleto({ mes, conResumen, conLista }: { mes: string; conResumen: boo
 }
 
 type Pestana = 'resumen' | 'movimientos' | 'cuentas' | 'porvencer' | 'deudas'
-const PESTANAS: { id: Pestana; nombre: string }[] = [
-  { id: 'resumen', nombre: 'Resumen' },
-  { id: 'movimientos', nombre: 'Movimientos' },
-  { id: 'cuentas', nombre: 'Cuentas' },
-  { id: 'porvencer', nombre: 'Por vencer' },
-  { id: 'deudas', nombre: 'Deudas' },
+/** `$11,7 M`, `$850 mil`: a bar's total, where a full amount does not fit. */
+function cifraCorta(n: number) {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`
+  if (n >= 1_000) return `$${Math.round(n / 1_000)} mil`
+  return dinero(n)
+}
+
+/** Phone: the ⋯ of the top bar, with the account, «Desde factura» and Salir. */
+function MenuDeLaBarra({
+  correo,
+  alDesdeFactura,
+  alSalir,
+}: {
+  correo: string | null
+  alDesdeFactura?: () => void
+  alSalir: () => void
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e: PointerEvent) => {
+      if (!raiz.current?.contains(e.target as Node)) setAbierto(false)
+    }
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAbierto(false)
+        raiz.current?.querySelector<HTMLElement>('button')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', fuera)
+    document.addEventListener('keydown', tecla)
+    return () => {
+      document.removeEventListener('pointerdown', fuera)
+      document.removeEventListener('keydown', tecla)
+    }
+  }, [abierto])
+  return (
+    <div className="menu-de-la-barra" ref={raiz}>
+      <button type="button" className="mas-opciones" aria-label="Más opciones" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {/* Only while open: closed, nothing in it repeats the wide screen's buttons. */}
+      {abierto && (
+        <div className="menu-de-la-barra-lista">
+          {correo && <p className="apagado">{correo}</p>}
+          {alDesdeFactura && (
+            <button
+              type="button"
+              onClick={() => {
+                setAbierto(false)
+                alDesdeFactura()
+              }}
+            >
+              Registrar desde factura
+            </button>
+          )}
+          <button type="button" className="salir-del-menu" onClick={alSalir}>
+            Salir
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** `glifo`: the Material Symbol the phone's bottom bar shows over the name (CSS hides it on wide screens). */
+const PESTANAS: { id: Pestana; nombre: string; glifo: string }[] = [
+  { id: 'resumen', nombre: 'Resumen', glifo: 'insights' },
+  { id: 'movimientos', nombre: 'Movimientos', glifo: 'receipt_long' },
+  { id: 'cuentas', nombre: 'Cuentas', glifo: 'account_balance_wallet' },
+  { id: 'porvencer', nombre: 'Por vencer', glifo: 'calendar_month' },
+  { id: 'deudas', nombre: 'Deudas', glifo: 'credit_score' },
 ]
 const CLAVE_DE_PESTANA = 'pestana-del-tablero'
 
@@ -896,7 +989,7 @@ function Contenido({
         <Tendencia r={r} />
       </section>
 
-      <section className="tarjeta" aria-labelledby="t-ingresos">
+      <section className="tarjeta tarjeta-ingresos" aria-labelledby="t-ingresos">
         <h2 id="t-ingresos">Ingresos del mes</h2>
         {disponible != null ? (
           <>
@@ -1010,21 +1103,31 @@ function paso(max: number) {
 }
 
 function Tendencia({ r }: { r: ResumenDelMes }) {
+  // Months before the first expense say nothing: they go, and a line says where the data starts.
+  const primero = r.meses.findIndex((m) => m.total > 0)
+  const meses = primero <= 0 ? r.meses : r.meses.slice(primero)
   const W = 320
-  const H = 210
-  const pad = { l: 44, r: 6, t: 10, b: 24 }
-  const maxTotal = Math.max(1, ...r.meses.map((m) => m.total))
+  const H = 220
+  const pad = { l: 44, r: 6, t: 22, b: 24 }
+  const maxTotal = Math.max(1, ...meses.map((m) => m.total))
   const s = paso(maxTotal)
   const tope = Math.ceil(maxTotal / s) * s
   const alto = H - pad.t - pad.b
-  const ancho = (W - pad.l - pad.r) / r.meses.length
+  const ancho = (W - pad.l - pad.r) / Math.max(meses.length, 4)
+  const desde = pad.l + (W - pad.l - pad.r - ancho * meses.length) / 2
   const y = (v: number) => H - pad.b - (v / tope) * alto
   const color = new Map(r.porRubro.map((c) => [c.id, c.color]))
   const rubroDe = (id: string) => r.rubros?.[id] ?? { nombre: r.porRubro.find((c) => c.id === id)?.nombre ?? 'Sin rubro', color: color.get(id) ?? null }
   const lineas = Array.from({ length: Math.round(tope / s) + 1 }, (_, i) => i * s)
   const corto = (v: number) => (v >= 1e6 ? `${v / 1e6}M` : v >= 1e3 ? `${v / 1e3}k` : `${v}`)
 
+  const enLeyenda = [...new Set(meses.flatMap((m) => Object.keys(m.porRubro)))]
+    .map((id) => ({ id, ...rubroDe(id), total: meses.reduce((t, m) => t + (m.porRubro[id] ?? 0), 0) }))
+    .filter((x) => x.total > 0)
+    .sort((a, b) => b.total - a.total)
+
   return (
+    <>
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gasto de los últimos seis meses por rubro">
       {lineas.map((v) => (
         <g key={v}>
@@ -1034,10 +1137,10 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
           </text>
         </g>
       ))}
-      {r.meses.map((m, i) => {
-        const x = pad.l + i * ancho + ancho * 0.18
+      {meses.map((m, i) => {
+        const x = desde + i * ancho + ancho * 0.18
         let base = H - pad.b
-        const ultimo = i === r.meses.length - 1
+        const ultimo = i === meses.length - 1
         return (
           <g key={m.mes}>
             {Object.entries(m.porRubro).map(([id, v]) => {
@@ -1056,6 +1159,11 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
                 </Ayuda>
               )
             })}
+            {m.total > 0 && (
+              <text className="total-de-barra" x={x + ancho * 0.32} y={y(m.total) - 5} textAnchor="middle" fontWeight={ultimo ? 700 : 500}>
+                {cifraCorta(m.total)}
+              </text>
+            )}
             <text x={x + ancho * 0.32} y={H - pad.b + 16} textAnchor="middle" fontWeight={ultimo ? 700 : 400}>
               {mesCorto(m.mes)}
             </text>
@@ -1063,6 +1171,18 @@ function Tendencia({ r }: { r: ResumenDelMes }) {
         )
       })}
     </svg>
+    {primero > 0 && <p className="nota nota-tendencia">Tus datos empiezan en {nombreDelMes(meses[0].mes)}.</p>}
+    {enLeyenda.length > 0 && (
+      <ul className="leyenda-tendencia" aria-label="Rubros del gráfico">
+        {enLeyenda.map((x) => (
+          <li key={x.id}>
+            <i style={{ background: colorDe(x.color) }} aria-hidden="true" />
+            {x.nombre}
+          </li>
+        ))}
+      </ul>
+    )}
+    </>
   )
 }
 

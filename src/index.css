@@ -587,7 +587,8 @@ button.registrar-flotante { display: none; }
   button.pestana[aria-selected='true'] { border-top-color: var(--marca); }
   .pestana .insignia-de-pestana { position: absolute; top: 4px; right: 6px; margin: 0; min-width: 18px; padding: 1px 5px; font-size: 11px; line-height: 14px; }
   .acciones-del-tablero { margin-left: 0; flex-wrap: nowrap; overflow-x: auto; padding: 0 0 4px; scrollbar-width: none; }
-  .acciones-del-tablero:not(:has(button:not(.registrar))) { display: none; }
+  .acciones-del-tablero:not(:has(button:not(.registrar):not(.desde-factura))) { display: none; }
+  .acciones-del-tablero button.desde-factura { display: none; }
   .acciones-del-tablero button { flex: none; white-space: nowrap; padding: 9px 14px; }
   .acciones-del-tablero button.registrar { display: none; }
   button.registrar-flotante {
@@ -598,6 +599,29 @@ button.registrar-flotante { display: none; }
   /* Room for the bar and the button under the last row. */
   .contenido { padding-bottom: calc(56px + 88px + env(safe-area-inset-bottom, 0px)); }
   .con-panel .pestanas, .con-panel button.registrar-flotante { visibility: hidden; }
+  /* Going down, the «+» slides away (it covered the chart); going up, it is back. */
+  button.registrar-flotante { transition: transform 0.25s ease, opacity 0.25s ease; }
+  button.registrar-flotante.oculto { transform: translateY(calc(100% + 32px)); opacity: 0; pointer-events: none; }
+  /* Tabs: a glyph over the name, as in the phone app. */
+  .icono-pestana { display: block; color: inherit; font-size: 22px; }
+  .nombre-pestana { font-size: 12px; line-height: 1.1; }
+  button.pestana { min-height: 60px; gap: 3px; padding: 6px 0; }
+  .pestana .insignia-de-pestana { top: 3px; right: calc(50% - 22px); }
+  /* One top row: the month in the middle, ⋯ on the right; the name is on the app icon. */
+  .barra { flex-wrap: nowrap; gap: 4px; padding: 6px 8px 6px 4px; }
+  .barra .marca-texto, .barra button.salir, .barra .correo { display: none; }
+  .selector-mes, .saldos-de-hoy { order: 0; flex: 1; justify-content: center; text-align: center; }
+  .selector-mes .flecha { min-width: 44px; min-height: 44px; font-size: 24px; }
+  .selector-mes span { min-width: 0; font-size: 18px; }
+  .menu-de-la-barra { display: block; }
+  /* As wide as ⋯, on the left, so the month sits in the true middle. */
+  .barra::before { content: ''; width: 44px; flex: none; }
+  /* What matters day to day first: what there is and what is left. */
+  .rejilla .tarjeta-ingresos { order: -1; }
+  .contenido { padding-top: 12px; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  button.registrar-flotante { transition: none; }
 }
 .con-panel .acciones-del-tablero { visibility: hidden; }
 /* The summary's table rules (padding, lines, right alignment) must not reach the calendar. */
@@ -1460,3 +1484,26 @@ button.editar-regla { padding: 4px 10px; font-size: 13px; background: transparen
   .monto { font-size: 36px; }
   .panel-cabeza { margin-bottom: 4px; }
 }
+
+/* Phone only: the top bar's ⋯ (account, «Desde factura», Salir). */
+.menu-de-la-barra { position: relative; }
+/* Wide screens keep the name, Salir and the tabs' plain text. */
+@media (min-width: 641px) {
+  .icono-pestana, .menu-de-la-barra { display: none; }
+}
+button.mas-opciones { width: 44px; height: 44px; padding: 0; background: transparent; color: var(--tinta); font-size: 24px; border-radius: 12px; }
+.menu-de-la-barra-lista {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 240px; display: grid; gap: 4px; padding: 8px;
+  background: var(--papel); border: 1px solid var(--regla); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+.menu-de-la-barra-lista p { margin: 4px 8px 6px; font-size: 13px; overflow-wrap: anywhere; }
+.menu-de-la-barra-lista button { text-align: left; background: transparent; color: var(--tinta); font-weight: 600; padding: 12px; min-height: 44px; }
+.menu-de-la-barra-lista button:hover { background: var(--fondo); }
+.menu-de-la-barra-lista button.salir-del-menu { color: var(--alerta); }
+
+/* «Últimos seis meses»: each bar's total on top, and which color is which rubro. */
+svg text.total-de-barra { fill: var(--tinta); font-size: 11px; }
+.nota-tendencia { margin: 4px 0 0; font-size: 13px; }
+.leyenda-tendencia { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--grafito); }
+.leyenda-tendencia li { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-tendencia i { width: 10px; height: 10px; border-radius: 3px; flex: none; }

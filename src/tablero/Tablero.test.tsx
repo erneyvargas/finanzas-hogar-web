@@ -161,6 +161,30 @@ describe('the month dashboard', () => {
     expect(textos.some((t) => /^Karen · Oct: \$[\d.]+$/.test(t))).toBe(true)
   })
 
+  it('the chart leaves out the months before the first expense, says so, totals each bar and names the colors', async () => {
+    montar(fuente())
+    const grafico = await screen.findByRole('img', { name: 'Gasto de los últimos seis meses por rubro' })
+    const meses = [...grafico.querySelectorAll('text')].map((t) => t.textContent)
+    expect(meses).not.toContain('May')
+    expect(meses).toEqual(expect.arrayContaining(['Sep', 'Oct', '$20 mil', '$28 mil']))
+    const tarjeta = screen.getByRole('region', { name: 'Últimos seis meses' })
+    expect(tarjeta).toHaveTextContent('Tus datos empiezan en septiembre.')
+    const leyenda = within(tarjeta).getByRole('list', { name: 'Rubros del gráfico' })
+    expect(within(leyenda).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Hogar', 'Karen'])
+  })
+
+  it('the ⋯ of the top bar holds the account and Salir', async () => {
+    montar(fuente())
+    const boton = await screen.findByRole('button', { name: 'Más opciones' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(boton)
+    const lista = boton.parentElement!.querySelector('.menu-de-la-barra-lista') as HTMLElement
+    expect(within(lista).getByRole('button', { name: 'Salir' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(boton).toHaveFocus()
+  })
+
   it('crosses categories with persons in a table', async () => {
     montar(fuente())
 
