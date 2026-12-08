@@ -1195,9 +1195,7 @@ function Contenido({
                           {v ? (
                             <span
                               className="celda num"
-                              style={{
-                                background: `color-mix(in srgb, ${colorDe(c.color)} ${fuerza}%, transparent)`,
-                              }}
+                              style={{ '--c': colorDe(c.color), '--f': fuerza } as React.CSSProperties}
                             >
                               {dinero(v)}
                             </span>
