@@ -19,6 +19,7 @@ import {
   textoDeDias,
   vencimientos,
   type DatosDePorVencer,
+  type Regla,
   type Vencimiento,
 } from './reglas'
 
@@ -73,6 +74,7 @@ export function PorVencer({
   const [modo, setModo] = useState<'mes' | '30'>('mes')
   const [encendido, setEncendido] = useState<string | null>(null)
   const vs = useMemo(() => vencimientos(datos, hoy), [datos, hoy])
+  const frases = useMemo(() => frasesDeReglas(datos.reglas), [datos.reglas])
 
   const delMes = vs.filter((v) => v.fecha === null || v.fecha.startsWith(mes))
   const delPeriodo = modo === 'mes' ? pendientesDelMes(vs, mes) : porPagarEn30Dias(vs, hoy)
@@ -237,33 +239,59 @@ export function PorVencer({
           {datos.reglas.length === 0 ? (
             <p className="nota">Todavía no hay pagos recurrentes.</p>
           ) : (
-            <ul className="lista-reglas" aria-label="Pagos recurrentes">
-              {[...datos.reglas]
-                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-                .map((r) => (
+            <>
+              {frases.hora && <p className="nota aviso-reglas">Avisos a las {frases.todas ? frases.hora.replace(/\.$/, '') : `${frases.hora}, salvo donde se indica`}.</p>}
+              <ul className="lista-reglas" aria-label="Pagos recurrentes">
+                {frases.filas.map(({ regla: r, frase }) => (
                   <li key={r.id}>
                     <button type="button" className="fila-regla" aria-label={`Editar ${r.nombre}`} onClick={() => alEditarRegla(r.id)}>
                       <b>{r.nombre}</b>
                       <span className={`num ${r.tipo === 'income' ? 'ingreso' : ''}`}>{dinero(r.monto)}</span>
-                      <small>
-                        {fraseDeRegla({
-                          frecuencia: r.frecuencia,
-                          diaDelMes: r.diaDelMes,
-                          dias: r.dias ?? null,
-                          semanaDelMes: r.semanaDelMes ?? null,
-                          proximaFecha: r.proximaFecha,
-                          horaAviso: r.horaAviso ?? null,
-                        })}
-                      </small>
+                      <small>{frase}</small>
                     </button>
                   </li>
                 ))}
-            </ul>
+              </ul>
+            </>
           )}
         </section>
       )}
     </div>
   )
+}
+
+/**
+ * Each rule's sentence, short: «Día 3 de cada mes». The reminder hour most
+ * rules share is said once above the list, not on every row.
+ */
+export function frasesDeReglas(reglas: Regla[]) {
+  const hora = / a las (.+)$/
+  const largas = [...reglas]
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map((regla) => ({
+      regla,
+      larga: fraseDeRegla({
+        frecuencia: regla.frecuencia,
+        diaDelMes: regla.diaDelMes,
+        dias: regla.dias ?? null,
+        semanaDelMes: regla.semanaDelMes ?? null,
+        proximaFecha: regla.proximaFecha,
+        horaAviso: regla.horaAviso ?? null,
+      }),
+    }))
+  const cuantas = new Map<string, number>()
+  for (const { larga } of largas) {
+    const h = hora.exec(larga)?.[1]
+    if (h) cuantas.set(h, (cuantas.get(h) ?? 0) + 1)
+  }
+  const comun = [...cuantas].sort((a, b) => b[1] - a[1])[0]
+  const comunHora = comun && comun[1] > 1 ? comun[0] : null
+  const filas = largas.map(({ regla, larga }) => {
+    let f = comunHora && larga.endsWith(` a las ${comunHora}`) ? larga.slice(0, -` a las ${comunHora}`.length).replace(/,$/, '') : larga
+    f = f.replace(/^Se repite /, '')
+    return { regla, frase: f.charAt(0).toUpperCase() + f.slice(1) }
+  })
+  return { filas, hora: comunHora, todas: comunHora !== null && comun[1] === largas.length }
 }
 
 /** `$287 mil`, `$1,8 M`: a week's total under its bar, where a full amount does not fit. */

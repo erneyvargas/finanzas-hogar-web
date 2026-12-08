@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { frasesDeReglas } from './PorVencer'
+import type { Regla } from './reglas'
 import {
   diasEntre,
   esUrgente,
@@ -345,3 +347,16 @@ describe('which movement paid a bill', () => {
   })
 })
 
+
+describe('frasesDeReglas', () => {
+  const regla = (nombre: string, diaDelMes: number, horaAviso: string | null) =>
+    ({ id: nombre, nombre, tipo: 'expense', monto: 1, frecuencia: 'monthly', diaDelMes, proximaFecha: '2026-10-01', horaAviso }) as unknown as Regla
+  it('says the shared reminder hour once and keeps a different one on its row', () => {
+    const { filas, hora, todas } = frasesDeReglas([regla('B', 3, '09:00'), regla('A', 5, '09:00'), regla('C', 7, '18:30')])
+    expect(hora).toMatch(/^9:00/)
+    expect(todas).toBe(false)
+    expect(filas.map((f) => f.regla.nombre)).toEqual(['A', 'B', 'C'])
+    expect(filas[0].frase).toBe('El día 5 de cada mes')
+    expect(filas[2].frase).toMatch(/^El día 7 de cada mes, a las 6:30/)
+  })
+})

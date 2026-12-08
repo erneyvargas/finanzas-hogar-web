@@ -878,8 +878,8 @@ describe('the Por vencer tab', () => {
     it('lists every rule, income too, each one editable', async () => {
       await montarReglas()
       const lista = screen.getByRole('list', { name: 'Pagos recurrentes' })
-      expect(within(lista).getByRole('button', { name: 'Editar Sueldo' })).toHaveTextContent('Se repite el día 30 de cada mes')
-      expect(within(lista).getByRole('button', { name: 'Editar Aseo' })).toHaveTextContent('Se repite cada dos semanas')
+      expect(within(lista).getByRole('button', { name: 'Editar Sueldo' })).toHaveTextContent('El día 30 de cada mes')
+      expect(within(lista).getByRole('button', { name: 'Editar Aseo' })).toHaveTextContent('Cada dos semanas')
       // Income is nothing to pay.
       expect(within(screen.getByRole('list', { name: 'Por pagar' })).queryByText('Sueldo')).not.toBeInTheDocument()
     })

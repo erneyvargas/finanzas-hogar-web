@@ -1291,6 +1291,12 @@ button.rc-guardar { position: relative; display: inline-grid; grid-template-area
 }
 .lista-reglas button.fila-regla:hover { background: var(--fondo); }
 .lista-reglas .fila-regla small { grid-column: 1 / -1; color: var(--grafito); font-size: 13px; }
+/* Same weight as «Por pagar»: the name and the amount read first, the pattern below. */
+.lista-reglas .fila-regla b, .lista-reglas .fila-regla .num { font-size: 16px; font-weight: 700; }
+.lista-reglas .fila-regla .num { text-align: right; font-variant-numeric: tabular-nums; }
+.lista-reglas .fila-regla .num.ingreso { color: var(--marca); }
+.lista-reglas li + li { border-top: 1px solid var(--regla); }
+.aviso-reglas { margin: 6px 0 0; font-size: 13px; }
 button.editar-regla { padding: 4px 10px; font-size: 13px; background: transparent; color: var(--marca); }
 
 /* A paid bill's name opens the movement that paid it. */
