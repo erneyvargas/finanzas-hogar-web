@@ -544,6 +544,20 @@ describe('registering a movement', () => {
     expect(t.cargar).toHaveBeenCalledTimes(2)
   })
 
+  it('the floating button (the phone\'s «+») opens the same register panel', async () => {
+    montar(movimientos())
+    const flotante = await screen.findByRole('button', { name: 'Registrar movimiento' })
+    await waitFor(() => expect(flotante).toBeEnabled())
+    await userEvent.click(flotante)
+    expect(within(panel()).getByRole('button', { name: 'Guardar gasto' })).toBeInTheDocument()
+  })
+
+  it('opens with the focus on the amount, so the value is typed at once', async () => {
+    montar(movimientos())
+    await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
+    expect(within(panel()).getByLabelText('Valor')).toHaveFocus()
+  })
+
   it('shows the amount large and grouped, and says what Guardar saves', async () => {
     montar(movimientos())
     await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))

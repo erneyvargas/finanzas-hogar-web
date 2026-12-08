@@ -557,6 +557,12 @@ export function Tablero({
             )}
           </div>
         )}
+        {/* Phone: the same «+ Registrar» as a floating button, reachable from anywhere in a long list (CSS shows it). */}
+        {movimientos && (
+          <button className="registrar-flotante" aria-label="Registrar movimiento" disabled={!lista} onClick={() => abrir(null)}>
+            <span aria-hidden="true">+</span>
+          </button>
+        )}
         {error && <Fallo texto={error} alReintentar={reintentar} />}
         {!error && esqueleto && (verResumen || verLista) && <Esqueleto mes={mes} conResumen={verResumen} conLista={verLista} />}
         {verResumen && resumen && !esqueleto && (

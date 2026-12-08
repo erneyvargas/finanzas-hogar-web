@@ -189,11 +189,13 @@ export function Panel({
     return () => window.removeEventListener('keydown', alTeclear)
   }, [])
 
-  // The focus moves into the panel when it opens, to the first field that
-  // takes input; the dashboard gives it back to its opener when it closes.
+  // The focus moves into the panel when it opens, to the amount: the
+  // value is typed at once (Enter saves). The dashboard gives the focus
+  // back to its opener when the panel closes.
   const raiz = useRef<HTMLElement>(null)
   useEffect(() => {
-    raiz.current?.querySelector<HTMLElement>('input:not(:disabled), button')?.focus()
+    const r = raiz.current
+    ;(r?.querySelector<HTMLElement>('.monto input:not(:disabled)') ?? r?.querySelector<HTMLElement>('input:not(:disabled), button'))?.focus()
   }, [])
 
   const ofrecidas = useMemo(() => {
