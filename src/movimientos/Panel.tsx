@@ -10,6 +10,7 @@ import type { FuenteDeFacturas } from '../facturas/fuente'
 import { problemaDelArchivo } from '../facturas/reglas'
 import type { FuenteDeMovimientos } from './fuente'
 import { esSinRed, type Pendiente } from './pendientes'
+import { leerPresupuestos } from '../tablero/presupuestos'
 import { Cara } from './ListaDeMovimientos'
 import { CampoDeCategoria } from './SelectorDeCategoria'
 import { SelectorDeCuenta } from '../cuentas/SelectorDeCuenta'
@@ -84,6 +85,7 @@ export function Panel({
   alCerrar,
   alDuplicar,
   alQuedarPendiente,
+  mes,
 }: {
   datos: DatosDeMovimientos
   original: FilaDeMovimiento | null
@@ -111,6 +113,8 @@ export function Panel({
    * false when it could not be kept. Without it, no network is an error.
    */
   alQuedarPendiente?: (p: Pendiente) => boolean
+  /** The month [datos] holds (`YYYY-MM`): a budget is only measured within it. */
+  mes?: string
 }) {
   const corrigiendo = original !== null
   // What fills the fields: the movement being corrected, or the one copied.
@@ -392,7 +396,29 @@ export function Panel({
   function avisoDe(monto: number, accion: string) {
     const o = opciones.find((x) => x.id === categoriaId)
     const que = tipo === 'expense' ? 'Gasto' : 'Ingreso'
-    return `${que} ${accion}: ${dinero(monto)}${o ? ` en ${tituloDe(o)}` : ''}`
+    return `${que} ${accion}: ${dinero(monto)}${o ? ` en ${tituloDe(o)}` : ''}${conPresupuesto(monto)}`
+  }
+
+  /**
+   * A new expense that takes its rubro to 80% of its budget or past it: said
+   * with the confirmation, while there is still month to adjust.
+   */
+  function conPresupuesto(monto: number) {
+    if (corrigiendo || tipo !== 'expense' || !mes || !dia.startsWith(mes)) return ''
+    const porId = new Map(datos.categorias.map((c) => [c.id, c]))
+    let rubro = porId.get(categoriaId)
+    while (rubro && rubro.nivel !== 'rubro' && rubro.padreId) rubro = porId.get(rubro.padreId)
+    if (!rubro || rubro.nivel !== 'rubro') return ''
+    const tope = leerPresupuestos()[rubro.id]
+    if (!tope) return ''
+    const gastado =
+      monto +
+      datos.movimientos
+        .filter((m) => m.tipo === 'expense' && m.rubroId === rubro.id && diaDe(m.fecha).startsWith(mes))
+        .reduce((s, m) => s + m.monto, 0)
+    if (gastado > tope) return ` · te pasaste ${dinero(gastado - tope)} del presupuesto de ${rubro.nombre}`
+    const usado = Math.floor((gastado / tope) * 100)
+    return usado >= 80 ? ` · llevas ${usado}% del presupuesto de ${rubro.nombre}` : ''
   }
 
   async function registrar(guardarIgual: boolean) {

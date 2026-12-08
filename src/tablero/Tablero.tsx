@@ -877,6 +877,7 @@ export function Tablero({
           alDuplicar={duplicar}
           // A rule's payment also moves the rule on: that one needs the server now.
           alQuedarPendiente={porCumplir ? undefined : quedoPendiente}
+          mes={mes}
         />
       )}
 

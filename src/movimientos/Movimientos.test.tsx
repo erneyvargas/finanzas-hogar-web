@@ -895,6 +895,27 @@ describe('registering again what is registered often', () => {
   })
 })
 
+describe('the budget, said when saving', () => {
+  afterEach(() => localStorage.removeItem('presupuestos-por-rubro'))
+  // Hogar already spent $7.600 in October; the test saves $12.000 more: $19.600.
+  const guardarCon = async (tope: number) => {
+    localStorage.setItem('presupuestos-por-rubro', JSON.stringify({ hogar: tope }))
+    montar(movimientos())
+    await userEvent.click(guardar(await registrarGasto()))
+    return screen.getByRole('status', { name: 'Movimiento guardado' })
+  }
+
+  it('from 80% of the rubro budget, says how much is used', async () => {
+    expect(await guardarCon(20000)).toHaveTextContent('Gasto guardado: $12.000 en Frutas y verduras · llevas 98% del presupuesto de Hogar')
+  })
+  it('past it, says by how much', async () => {
+    expect(await guardarCon(15000)).toHaveTextContent('· te pasaste $4.600 del presupuesto de Hogar')
+  })
+  it('far from it, says nothing more', async () => {
+    expect(await guardarCon(100000)).not.toHaveTextContent('presupuesto')
+  })
+})
+
 describe('not losing what was typed', () => {
   it('Escape or ✕ with a value written ask first; Seguir editando keeps it all', async () => {
     montar(movimientos())
