@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ProveedorDeSesion, type ClienteDeAuth } from '../auth/sesion'
@@ -778,6 +778,45 @@ describe('closing the panel', () => {
 
     terminar()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('not losing what was typed', () => {
+  it('Escape or ✕ with a value written ask first; Seguir editando keeps it all', async () => {
+    montar(movimientos())
+    const p = await registrarGasto()
+    await userEvent.keyboard('{Escape}')
+    const pregunta = within(p).getByRole('alertdialog', { name: 'Descartar' })
+    expect(pregunta).toHaveTextContent('¿Descartar este gasto?')
+    expect(within(pregunta).getByRole('button', { name: 'Seguir editando' })).toHaveFocus()
+
+    // Escape again backs out of the question, not out of the panel.
+    await userEvent.keyboard('{Escape}')
+    expect(within(p).queryByRole('alertdialog')).toBeNull()
+    expect(within(p).getByLabelText('Valor')).toHaveValue('12.000')
+
+    await userEvent.click(within(p).getByRole('button', { name: 'Cerrar' }))
+    await userEvent.click(within(p).getByRole('button', { name: 'Descartar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('the back gesture asks too, instead of leaving the page', async () => {
+    montar(movimientos())
+    const p = await registrarGasto()
+    act(() => {
+      history.back()
+    })
+    await waitFor(() => expect(within(p).getByRole('alertdialog', { name: 'Descartar' })).toBeInTheDocument())
+    await userEvent.click(within(p).getByRole('button', { name: 'Descartar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a value typed and erased again closes at once', async () => {
+    montar(movimientos())
+    await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
+    await userEvent.type(within(panel()).getByLabelText('Valor'), '5{Backspace}')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

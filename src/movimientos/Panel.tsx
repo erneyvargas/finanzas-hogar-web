@@ -185,9 +185,28 @@ export function Panel({
 
   // Escape closes, like the ✕, but not while a save is on its way: its
   // answer (or its error) still belongs to this panel.
-  const cerrarRef = useRef(() => {})
+  // What was typed is not lost by a stray Escape, ✕ or back gesture: with
+  // something written, the panel asks first.
+  const firma = JSON.stringify([tipo, montoTexto, categoriaId, cuentaId, dia, comercio.trim(), nota.trim(), !!archivo])
+  const [firmaInicial] = useState(firma)
+  const escrito = leerMonto(montoTexto) > 0 || !!comercio.trim() || !!nota.trim() || !!archivo
+  const sucio = firma !== firmaInicial && (corrigiendo || escrito) && !registrado.current
+  const [descartando, setDescartando] = useState(false)
+  /** Closes, or asks first; true when the panel is gone. */
+  const cerrarRef = useRef(() => false)
   cerrarRef.current = () => {
-    if (!guardando) alCerrar(huboCambios)
+    if (guardando) return false
+    if (descartando) {
+      setDescartando(false)
+      return false
+    }
+    if (sucio) {
+      setDescartando(true)
+      setBorrando(false)
+      return false
+    }
+    alCerrar(huboCambios)
+    return true
   }
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
@@ -196,6 +215,30 @@ export function Panel({
     window.addEventListener('keydown', alTeclear)
     return () => window.removeEventListener('keydown', alTeclear)
   }, [])
+
+  // The phone's back gesture closes the panel (asking like ✕) instead of
+  // leaving the page: the panel holds a history entry of its own while open.
+  const [entrada] = useState(() => crypto.randomUUID())
+  const vivo = useRef(false)
+  useEffect(() => {
+    vivo.current = true
+    if (history.state?.panel !== entrada) history.pushState({ ...history.state, panel: entrada }, '')
+    const atras = () => {
+      if (history.state?.panel === entrada) return
+      // Still open (it asked, or is saving): the entry comes back for the next gesture.
+      if (!cerrarRef.current()) history.pushState({ ...history.state, panel: entrada }, '')
+    }
+    window.addEventListener('popstate', atras)
+    return () => {
+      vivo.current = false
+      window.removeEventListener('popstate', atras)
+      // Closed some other way: its entry goes too. Deferred, so a remount
+      // of the same panel (React's development double run) keeps it.
+      setTimeout(() => {
+        if (!vivo.current && history.state?.panel === entrada) history.back()
+      })
+    }
+  }, [entrada])
 
   // The focus moves into the panel when it opens, to the amount: the
   // value is typed at once (Enter saves). The dashboard gives the focus
@@ -426,7 +469,7 @@ export function Panel({
     <aside ref={raiz} className="panel" role="dialog" aria-labelledby="t-panel">
       <div className="panel-cabeza">
         <h2 id="t-panel">{titulo}</h2>
-        <button className="flecha" aria-label="Cerrar" onClick={() => alCerrar(huboCambios)}>
+        <button className="flecha" aria-label="Cerrar" onClick={() => cerrarRef.current()}>
           ✕
         </button>
       </div>
@@ -634,7 +677,17 @@ export function Panel({
           </div>
         )}
 
-        {borrando ? (
+        {descartando ? (
+          <div className="confirmar pie" role="alertdialog" aria-label="Descartar">
+            <span>{corrigiendo ? '¿Descartar los cambios?' : `¿Descartar este ${tipo === 'expense' ? 'gasto' : 'ingreso'}?`}</span>
+            <button type="button" className="peligro" onClick={() => alCerrar(huboCambios)}>
+              Descartar
+            </button>
+            <button type="button" className="secundario" autoFocus onClick={() => setDescartando(false)}>
+              Seguir editando
+            </button>
+          </div>
+        ) : borrando ? (
           <div className="confirmar pie">
             <span>¿Borrar este movimiento?</span>
             <button type="button" className="peligro" disabled={guardando} onClick={() => void borrar()}>
