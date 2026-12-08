@@ -604,7 +604,19 @@ button.registrar-flotante { display: none; }
 .tarjeta.completa { grid-column: 1 / -1; }
 .pc-cabeza { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .pc-cabeza h2 { margin: 0; }
-.pc-anadir { margin-left: auto; padding: 8px 14px; font-size: 14px; }
+.pc-anadir, .pc-editar-presupuestos { padding: 8px 14px; font-size: 14px; }
+.pc-cabeza h2 + * { margin-left: auto; }
+.pc-tope { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--tinta); }
+.pc-tope.pasado { color: var(--alerta); }
+.pc-barra.contra-tope { height: 6px; }
+.pc-barra.pasado i { background: var(--alerta); }
+.pc-presupuestos { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px; border-radius: 12px; background: var(--fondo); }
+.pc-presupuestos .nota { margin: 0; }
+.pc-presupuestos-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.pc-presupuestos .campo { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.pc-presupuestos .campo span { border-left: 4px solid var(--c); padding-left: 6px; }
+.pc-presupuestos input { font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--borde); background: var(--papel); color: var(--tinta); }
+.pc-presupuestos-botones { display: flex; gap: 8px; flex-wrap: wrap; }
 button.pc-filtro {
   padding: 5px 12px; font-size: 13px; border-radius: 999px;
   background: color-mix(in srgb, var(--c) 16%, var(--papel)); color: var(--tinta);

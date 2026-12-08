@@ -195,3 +195,40 @@ describe('the Por rubro card', () => {
     expect(within(panel).queryByRole('region', { name: 'Todas las categorías' })).toBeNull()
   })
 })
+
+describe('budgets per rubro', () => {
+  it('a budget set in the card shows what is left, or how much it went over, and stays in this browser', async () => {
+    localStorage.removeItem('presupuestos-por-rubro')
+    montar()
+    const t = await tarjeta()
+    await userEvent.click(within(t).getByRole('button', { name: 'Presupuestos' }))
+    const form = within(t).getByRole('form', { name: 'Presupuestos por rubro' })
+    await userEvent.type(within(form).getByLabelText('Hogar'), '50.000')
+    await userEvent.type(within(form).getByLabelText('Erney'), '10.000')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
+
+    expect(within(t).queryByRole('form', { name: 'Presupuestos por rubro' })).toBeNull()
+    expect(within(t).getByRole('button', { name: /^Hogar/ })).toHaveTextContent('Quedan $10.000 de $50.000')
+    expect(within(t).getByRole('button', { name: /^Erney/ })).toHaveTextContent('Te pasaste $2.000 de $10.000')
+    expect(JSON.parse(localStorage.getItem('presupuestos-por-rubro') ?? '{}')).toEqual({ hogar: 50000, erney: 10000 })
+  })
+
+  it('an emptied field removes the budget; a wrong one says so', async () => {
+    localStorage.setItem('presupuestos-por-rubro', JSON.stringify({ hogar: 50000 }))
+    montar()
+    const t = await tarjeta()
+    await userEvent.click(within(t).getByRole('button', { name: 'Presupuestos' }))
+    const form = within(t).getByRole('form', { name: 'Presupuestos por rubro' })
+    expect(within(form).getByLabelText('Hogar')).toHaveValue('50.000')
+    await userEvent.type(within(form).getByLabelText('Erney'), 'mucho')
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent('El presupuesto de Erney tiene que ser un número')
+
+    await userEvent.clear(within(form).getByLabelText('Erney'))
+    await userEvent.clear(within(form).getByLabelText('Hogar'))
+    await userEvent.click(within(form).getByRole('button', { name: 'Guardar presupuestos' }))
+    expect(within(t).getByRole('button', { name: /^Hogar/ })).not.toHaveTextContent('Quedan')
+    expect(localStorage.getItem('presupuestos-por-rubro')).toBe('{}')
+    localStorage.removeItem('presupuestos-por-rubro')
+  })
+})

@@ -3,8 +3,10 @@ import { Anillo } from '../core/ui/Anillo'
 import { Ayuda } from '../core/ui/Ayuda'
 import { explicarCambio } from './cambio'
 import { Cifra } from '../core/ui/Cifra'
-import { colorDe, dinero, nombreDelMes } from '../core/formato'
+import { colorDe, dinero, miles, nombreDelMes } from '../core/formato'
 import { moverMes, type CategoriaDelMes } from './calculo'
+import { leerMonto } from '../movimientos/reglas'
+import { contraElPresupuesto, guardarPresupuestos, leerPresupuestos, type Presupuestos } from './presupuestos'
 
 /** Six slices read at a glance; the rest go together. */
 const CUANTAS = 6
@@ -89,6 +91,11 @@ export function PorCategoria({
 
   const alternar = (id: string) => setElegido((e) => (e === id ? null : id))
 
+  // Budgets per rubro, kept in this browser.
+  const [presupuestos, setPresupuestos] = useState<Presupuestos>(leerPresupuestos)
+  const [editando, setEditando] = useState(false)
+  const conPresupuesto = grupos.filter((g) => g.id !== 'otras')
+
   useEffect(() => {
     const alTeclear = (e: KeyboardEvent) => {
       // The panel owns the keys while it is open, and fields own their typing.
@@ -121,6 +128,16 @@ export function PorCategoria({
             {grupo.nombre} <span aria-hidden="true">✕</span>
           </button>
         )}
+        {conPresupuesto.length > 0 && (
+          <button
+            type="button"
+            className="secundario pc-editar-presupuestos"
+            aria-expanded={editando}
+            onClick={() => setEditando(!editando)}
+          >
+            Presupuestos
+          </button>
+        )}
         {alAnadir && (
           <button type="button" className="secundario pc-anadir" onClick={() => alAnadir(grupo?.id ?? null)}>
             {/* Says where it goes, so it does not read as a second «+ Registrar». */}
@@ -128,6 +145,19 @@ export function PorCategoria({
           </button>
         )}
       </div>
+
+      {editando && (
+        <EditorDePresupuestos
+          rubros={conPresupuesto}
+          presupuestos={presupuestos}
+          alGuardar={(p) => {
+            guardarPresupuestos(p)
+            setPresupuestos(p)
+            setEditando(false)
+          }}
+          alCancelar={() => setEditando(false)}
+        />
+      )}
 
       {grupos.length === 0 ? (
         <p className="nota">Sin gastos este mes.</p>
@@ -153,6 +183,8 @@ export function PorCategoria({
           <ul className="pc-cats">
             {grupos.map((g, i) => {
               const cambio = g.anterior > 0 ? Math.round(((g.total - g.anterior) / g.anterior) * 100) : null
+              const tope = presupuestos[g.id]
+              const contra = tope ? contraElPresupuesto(g.total, tope) : null
               return (
                 <li key={g.id}>
                   {/* The explanation of the comparison belongs to the row button: hover or
@@ -180,10 +212,18 @@ export function PorCategoria({
                           </span>
                         )}
                       </span>
-                      <span className="pc-barra" aria-hidden="true">
+                      {contra && (
+                        <span className={`pc-tope ${contra.queda < 0 ? 'pasado' : ''}`}>
+                          {contra.queda < 0
+                            ? `Te pasaste ${dinero(-contra.queda)} de ${dinero(tope)}`
+                            : `Quedan ${dinero(contra.queda)} de ${dinero(tope)}`}
+                        </span>
+                      )}
+                      {/* With a budget the bar is how much of it went; without, the share of the month. */}
+                      <span className={`pc-barra ${contra ? 'contra-tope' : ''} ${contra && contra.queda < 0 ? 'pasado' : ''}`} aria-hidden="true">
                         <i
                           style={{
-                            ['--w' as string]: total > 0 ? g.total / total : 0,
+                            ['--w' as string]: contra ? contra.usado : total > 0 ? g.total / total : 0,
                           }}
                         />
                       </span>
@@ -196,5 +236,66 @@ export function PorCategoria({
         </div>
       )}
     </section>
+  )
+}
+
+/** One field per rubro; an empty field removes its budget. */
+function EditorDePresupuestos({
+  rubros,
+  presupuestos,
+  alGuardar,
+  alCancelar,
+}: {
+  rubros: Grupo[]
+  presupuestos: Presupuestos
+  alGuardar: (p: Presupuestos) => void
+  alCancelar: () => void
+}) {
+  const [valores, setValores] = useState<Record<string, string>>(() =>
+    Object.fromEntries(rubros.map((r) => [r.id, presupuestos[r.id] ? miles(presupuestos[r.id]) : ''])),
+  )
+  const [error, setError] = useState<string | null>(null)
+  function guardar(e: React.FormEvent) {
+    e.preventDefault()
+    const nuevos: Presupuestos = { ...presupuestos }
+    for (const r of rubros) {
+      const texto = valores[r.id]?.trim() ?? ''
+      if (!texto) {
+        delete nuevos[r.id]
+        continue
+      }
+      const n = leerMonto(texto)
+      if (Number.isNaN(n) || n < 0) return setError(`El presupuesto de ${r.nombre} tiene que ser un número`)
+      if (n === 0) delete nuevos[r.id]
+      else nuevos[r.id] = n
+    }
+    alGuardar(nuevos)
+  }
+  return (
+    <form className="pc-presupuestos" aria-label="Presupuestos por rubro" onSubmit={guardar}>
+      <p className="nota">Lo que cada rubro puede gastar al mes. Se guarda en este navegador.</p>
+      <div className="pc-presupuestos-campos">
+        {rubros.map((r) => (
+          <label key={r.id} className="campo" style={{ ['--c' as string]: r.color }}>
+            <span>{r.nombre}</span>
+            <input
+              className="num"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Sin presupuesto"
+              value={valores[r.id] ?? ''}
+              onChange={(e) => setValores({ ...valores, [r.id]: e.target.value })}
+            />
+          </label>
+        ))}
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="pc-presupuestos-botones">
+        <button type="submit">Guardar presupuestos</button>
+        <button type="button" className="secundario" onClick={alCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </form>
   )
 }
