@@ -208,6 +208,7 @@ export function ListaDeMovimientos({
     const nombre = porId.get(id)?.nombre ?? ''
     return { id, texto: padre ? `${padre.nombre} › ${nombre}` : nombre }
   })
+  const cuantosFiltros = (rango ? 1 : 0) + activos.length
   const sinFiltro = (id: string) => {
     const nueva = new Set(seleccion)
     nueva.delete(id)
@@ -230,18 +231,6 @@ export function ListaDeMovimientos({
         <p className="nota">Sin movimientos este mes.</p>
       ) : (
         <div className={`lista-con-filtros${filtrosAbiertos ? ' filtros-abiertos' : ''}`}>
-          <button
-            type="button"
-            className="abrir-filtros"
-            aria-expanded={filtrosAbiertos}
-            onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}
-          >
-            <span>{filtrosAbiertos ? 'Ocultar filtros' : 'Filtrar por día y rubro'}</span>
-            {(rango ? 1 : 0) + activos.length > 0 && (
-              <span className="insignia">{(rango ? 1 : 0) + activos.length}</span>
-            )}
-            <span aria-hidden="true">{filtrosAbiertos ? '▴' : '▾'}</span>
-          </button>
           <FiltrosDelMes
             mes={mes}
             gastoPorDia={gastoPorDia}
@@ -256,18 +245,34 @@ export function ListaDeMovimientos({
           />
           <div className="lista-filtrada">
           <div className="filtros">
-            <input
-              type="search"
-              aria-label="Buscar movimientos"
-              placeholder="Buscar comercio, categoría o cuenta"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
-            <div className="chips" role="group" aria-label="Tipo">
+            <div className="buscar-y-filtrar">
+              <input
+                type="search"
+                aria-label="Buscar movimientos"
+                placeholder="Buscar comercio, categoría o cuenta"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+              {/* Phone: the day and rubro filters fold behind this (CSS hides it on wide screens). */}
+              <button
+                type="button"
+                className="abrir-filtros"
+                aria-label={`Filtrar por día y rubro${cuantosFiltros ? `, ${cuantosFiltros} activos` : ''}`}
+                aria-expanded={filtrosAbiertos}
+                onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+                </svg>
+                <span>Filtros</span>
+                {cuantosFiltros > 0 && <span className="insignia">{cuantosFiltros}</span>}
+              </button>
+            </div>
+            <div className="segmentos" role="group" aria-label="Tipo">
               {FILTROS.map((f) => (
                 <button
                   key={f.id}
-                  className="chip"
+                  type="button"
                   aria-pressed={filtro === f.id}
                   onClick={() => setFiltro(f.id)}
                 >
@@ -285,8 +290,8 @@ export function ListaDeMovimientos({
               {sumas(total(visibles, 'expense'), total(visibles, 'income'))}
             </p>
             {/* The button says the order in use; clicking flips it. */}
-            <button type="button" className="enlace orden" onClick={() => setRecientesPrimero(!recientesPrimero)}>
-              {recientesPrimero ? 'Más recientes primero' : 'Más antiguos primero'} <span aria-hidden="true">⇅</span>
+            <button type="button" className="orden" onClick={() => setRecientesPrimero(!recientesPrimero)}>
+              <span aria-hidden="true">⇅</span> {recientesPrimero ? 'Más recientes primero' : 'Más antiguos primero'}
             </button>
           </div>
           {(rango || activos.length > 0) && (

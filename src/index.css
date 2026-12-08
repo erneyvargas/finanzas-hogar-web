@@ -370,8 +370,9 @@ button.google { background: var(--papel); color: var(--tinta); border: 1px solid
 
 /* Movements by day (option A of the list proposals). */
 .filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.buscar-y-filtrar { flex: 1 1 260px; min-width: 0; display: flex; gap: 8px; }
 .filtros input {
-  flex: 1 1 260px; min-width: 0; height: 44px; padding: 0 12px; font: inherit; font-size: 15px;
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px; font: inherit; font-size: 15px;
   border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); color: var(--tinta);
 }
 .chips { display: flex; gap: 6px; }
@@ -379,7 +380,21 @@ button.chip {
   height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; border-radius: 999px;
   background: var(--papel); color: var(--tinta); border: 1px solid var(--regla);
 }
-button.chip[aria-pressed='true'] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+button.chip[aria-pressed='true'] { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+/* One control, one choice: Todos · Gastos · Ingresos. */
+.segmentos { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--fondo); border: 1px solid var(--regla); }
+.segmentos button {
+  flex: 1; min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: transparent; color: var(--grafito);
+}
+.segmentos button:hover { color: var(--tinta); }
+.segmentos button[aria-pressed='true'] { background: var(--marca); color: var(--sobre-marca); font-weight: 700; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
+/* The order: a quiet button with room for a thumb. */
+button.orden {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  background: transparent; color: var(--marca); border: 1px solid var(--regla); font-size: 14px; font-weight: 600;
+}
+button.orden:hover { border-color: var(--marca); }
 .resumen { margin-bottom: 4px; }
 /* Totals stay neutral: red and green belong to each movement, so a sum
    never reads as one more movement. */
@@ -490,10 +505,19 @@ button.abrir-filtros { display: none; }
 @media (max-width: 900px) {
   .lista-con-filtros { grid-template-columns: 1fr; gap: 12px; }
   button.abrir-filtros {
-    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px;
-    background: var(--papel); color: var(--tinta); border: 1px solid var(--borde); border-radius: 10px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; flex: none; height: 44px; padding: 0 14px;
+    background: var(--papel); color: var(--tinta); border: 1px solid var(--borde); border-radius: 12px; font-weight: 600; font-size: 15px;
   }
-  button.abrir-filtros > span:last-child { margin-left: auto; }
+  button.abrir-filtros[aria-expanded='true'] { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+  button.abrir-filtros[aria-expanded='true'] .insignia { background: var(--sobre-marca); color: var(--marca); }
+  /* The search row first, the opened filters right under it, then the list. */
+  .lista-con-filtros { display: flex; flex-direction: column; align-items: stretch; }
+  .lista-filtrada > .filtros .buscar-y-filtrar { flex: none; }
+  .lista-filtrada { display: contents; }
+  .lista-filtrada > * { order: 2; }
+  .lista-filtrada > .filtros { order: 0; flex-direction: column; align-items: stretch; margin-bottom: 0; }
+  .lista-con-filtros > .filtros-del-mes { order: 1; }
+  .segmentos { width: 100%; }
   button.abrir-filtros .insignia { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--marca); color: var(--sobre-marca); font-size: 12px; text-align: center; }
   .lista-con-filtros:not(.filtros-abiertos) .filtros-del-mes { display: none; }
   .filtros-del-mes { position: static; padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--regla); }
@@ -610,7 +634,11 @@ button.registrar-flotante { display: none; }
   /* One top row: the month in the middle, ⋯ on the right; the name is on the app icon. */
   .barra { flex-wrap: nowrap; gap: 4px; padding: 6px 8px 6px 4px; }
   .barra .marca-texto, .barra button.salir, .barra .correo { display: none; }
-  .selector-mes, .saldos-de-hoy { order: 0; flex: 1; justify-content: center; text-align: center; }
+  .selector-mes { order: 0; flex: 1; justify-content: center; text-align: center; }
+  .mes-visible { white-space: nowrap; }
+  /* Cuentas: the month keeps the row; «Saldos al …» does not fit beside it. */
+  .barra:has(.selector-mes) .saldos-de-hoy { display: none; }
+  .saldos-de-hoy { flex: 1; text-align: center; }
   .selector-mes .flecha { min-width: 44px; min-height: 44px; font-size: 24px; }
   .selector-mes span { min-width: 0; font-size: 18px; }
   .menu-de-la-barra { display: block; }

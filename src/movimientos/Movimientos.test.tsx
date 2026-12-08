@@ -504,7 +504,7 @@ describe('the filter panel', () => {
     expect(lista.querySelector('.lista-con-filtros')).toHaveClass('filtros-abiertos')
 
     await userEvent.click(within(lista).getByRole('checkbox', { name: 'Hogar' }))
-    expect(within(lista).getByRole('button', { name: /Ocultar filtros\s*1/ })).toBeInTheDocument()
+    expect(within(lista).getByRole('button', { name: 'Filtrar por día y rubro, 1 activos' })).toHaveTextContent('Filtros1')
   })
 
   it('shows each active filter as a chip above the list, and Limpiar todo clears them all', async () => {
