@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frasesDeReglas } from './PorVencer'
+import { frasesDeReglas } from './frases'
 import {
   diasEntre,
   esUrgente,

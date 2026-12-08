@@ -10,6 +10,15 @@ import { fuenteDeCuentasDeSupabase } from './cuentas/fuente'
 import { fuenteDePorVencerDeSupabase } from './porvencer/fuente'
 import { fuenteDelPlanDeSupabase } from './deudas/fuente'
 
+// Installable as an app (PWA): the worker only caches the site's own files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      // Without it the site works the same, only not offline.
+    })
+  })
+}
+
 const raiz = createRoot(document.getElementById('root')!)
 const hogar = supabase ? hogarEnCache(supabase) : null
 

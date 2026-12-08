@@ -1,5 +1,6 @@
 import { MESES } from '../core/formato'
-import type { CategoriaDeMovimiento } from './reglas'
+import type { ConsultaEnTodo } from './fuente'
+import { rutaDeCategoria, type CategoriaDeMovimiento, type DatosDeMovimientos } from './reglas'
 
 /** A rubro with the categories under it, as the filter panel lists them. */
 export interface RubroDelArbol {
@@ -116,4 +117,16 @@ export function textoDelRango(rango: Rango): string {
   return rango.desde === rango.hasta
     ? corto(rango.desde)
     : `${Number(rango.desde.slice(8))} al ${corto(rango.hasta)}`
+}
+
+/** The accounts and categories whose name (or path) holds the text: the server only sees their ids. */
+export function consultaPara(texto: string, datos: DatosDeMovimientos): ConsultaEnTodo {
+  const buscado = plano(texto.trim())
+  return {
+    texto: texto.trim(),
+    cuentaIds: datos.cuentas.filter((c) => plano(c.nombre).includes(buscado)).map((c) => c.id),
+    categoriaIds: datos.categorias
+      .filter((c) => plano(rutaDeCategoria(c.id, datos.categorias).texto).includes(buscado))
+      .map((c) => c.id),
+  }
 }

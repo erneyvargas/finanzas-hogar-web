@@ -1,21 +1,9 @@
 import { useState } from 'react'
 import { dinero, MESES } from '../core/formato'
 import { diaDe } from '../tablero/calculo'
-import { plano } from './filtros'
+import { consultaPara } from './filtros'
 import type { ConsultaEnTodo } from './fuente'
 import { rutaDeCategoria, type DatosDeMovimientos, type FilaDeMovimiento } from './reglas'
-
-/** The accounts and categories whose name (or path) holds the text: the server only sees their ids. */
-export function consultaPara(texto: string, datos: DatosDeMovimientos): ConsultaEnTodo {
-  const buscado = plano(texto.trim())
-  return {
-    texto: texto.trim(),
-    cuentaIds: datos.cuentas.filter((c) => plano(c.nombre).includes(buscado)).map((c) => c.id),
-    categoriaIds: datos.categorias
-      .filter((c) => plano(rutaDeCategoria(c.id, datos.categorias).texto).includes(buscado))
-      .map((c) => c.id),
-  }
-}
 
 /** `12 oct 2025` */
 function fechaLarga(fecha: string) {
