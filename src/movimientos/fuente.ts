@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { limitesDelMes } from '../tablero/calculo'
 import { todas } from '../tablero/datos'
-import { traducirError, type DatosDeMovimientos, type EnlaceDeFactura, type FuncionDelServidor, type Tipo } from './reglas'
+import { traducirError, type DatosDeMovimientos, type EnlaceDeFactura, type FilaDeMovimiento, type FuncionDelServidor, type Tipo } from './reglas'
 
 /** What `ejecutar` can call: the movements' functions, plus the receipt ones (migrations 0046 and 0047). */
 export type FuncionQueSeEjecuta = FuncionDelServidor | 'registrar_movimiento_de_factura' | 'registrar_nomina_de_factura'
@@ -19,6 +19,29 @@ export interface FuenteDeMovimientos {
   ejecutar(funcion: FuncionQueSeEjecuta, params: Record<string, unknown>): Promise<void>
   /** A signed link to a movement's receipt; optional so a source without it offers no «Ver factura». */
   factura?(reciboId: string): Promise<EnlaceDeFactura>
+  /**
+   * Movements of every month whose merchant or note holds the text, or whose
+   * account or category is one of the given; newest first, at most `LIMITE_DE_BUSQUEDA`.
+   */
+  buscar?(consulta: ConsultaEnTodo): Promise<FilaDeMovimiento[]>
+}
+
+export interface ConsultaEnTodo {
+  texto: string
+  cuentaIds: string[]
+  categoriaIds: string[]
+}
+export const LIMITE_DE_BUSQUEDA = 60
+
+/** The PostgREST `or` filter for a search; `null` when nothing is left to look for. */
+export function filtroDeBusqueda({ texto, cuentaIds, categoriaIds }: ConsultaEnTodo): string | null {
+  // Characters that would break the filter's own syntax go.
+  const limpio = texto.replace(/[,()*%\\:"']/g, ' ').replace(/\s+/g, ' ').trim()
+  const partes: string[] = []
+  if (limpio) partes.push(`merchant_name.ilike.%${limpio}%`, `note.ilike.%${limpio}%`)
+  if (cuentaIds.length) partes.push(`account_id.in.(${cuentaIds.join(',')})`)
+  if (categoriaIds.length) partes.push(`category_id.in.(${categoriaIds.join(',')})`)
+  return partes.length ? partes.join(',') : null
 }
 
 /** The phone uploads account and category photos to this private bucket. */
@@ -46,6 +69,34 @@ export function fuenteDeMovimientosDeSupabase(
   hogar: () => Promise<string>,
 ): FuenteDeMovimientos {
   return {
+    async buscar(consulta) {
+      const filtro = filtroDeBusqueda(consulta)
+      if (!filtro) return []
+      const hogarId = await hogar()
+      const { data, error } = await sb
+        .from('transactions')
+        .select('id, kind, amount, occurred_at, account_id, category_id, rubro_id, merchant_name, note, receipt_id')
+        .eq('household_id', hogarId)
+        .is('deleted_at', null)
+        .not('voided', 'is', true)
+        .in('kind', ['expense', 'income'])
+        .or(filtro)
+        .order('occurred_at', { ascending: false })
+        .limit(LIMITE_DE_BUSQUEDA)
+      if (error) throw error
+      return (data ?? []).map((m) => ({
+        id: m.id,
+        tipo: m.kind as Tipo,
+        monto: Number(m.amount),
+        fecha: m.occurred_at,
+        cuentaId: m.account_id,
+        categoriaId: m.category_id,
+        rubroId: m.rubro_id,
+        comercio: m.merchant_name,
+        nota: m.note,
+        reciboId: m.receipt_id ?? null,
+      }))
+    },
     async cargar(mes) {
       const hogarId = await hogar()
       const { desde, hasta } = limitesDelMes(mes)

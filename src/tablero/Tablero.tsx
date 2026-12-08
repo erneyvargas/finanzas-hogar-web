@@ -581,6 +581,7 @@ export function Tablero({
             alElegir={abrir}
             alDuplicar={duplicar}
             alBorrar={borrarDesdeLaLista}
+            alBuscarEnTodo={movimientos?.buscar ? (q) => movimientos.buscar!(q) : undefined}
             alVerFactura={
               movimientos?.factura
                 ? (m, titulo) => {

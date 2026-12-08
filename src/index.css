@@ -364,8 +364,12 @@ button.chip[aria-pressed='true'] { background: var(--tinta); color: var(--papel)
   display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 4px;
   font-size: 13px; font-weight: 700; color: var(--grafito);
 }
-.dia ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--regla); }
-.dia li { border-bottom: 1px solid var(--regla); }
+.dia ul, .en-otros-meses ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--regla); }
+.dia li, .en-otros-meses li { border-bottom: 1px solid var(--regla); }
+button.buscar-en-todo { margin: 12px 0 4px; }
+p.buscar-en-todo { margin: 12px 0 4px; }
+.en-otros-meses { margin-top: 20px; }
+.en-otros-meses h3 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--grafito); }
 button.fila {
   width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px;
   background: transparent; color: var(--tinta); border-radius: 8px; text-align: left; font-weight: 400;

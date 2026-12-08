@@ -246,6 +246,47 @@ describe('the movements of the month', () => {
   })
 })
 
+describe('searching every month', () => {
+  const viejo = { id: 'v1', tipo: 'expense' as const, monto: 7000, fecha: '2025-08-12T15:00:00Z', cuentaId: 'tc', categoriaId: 'frutas', rubroId: 'hogar', comercio: 'Aguacate Hass', nota: null }
+
+  it('on request, asks the server and lists the other months, the one on screen left out', async () => {
+    const m = movimientos()
+    m.buscar = vi.fn(async () => [datos.movimientos[0], viejo])
+    montar(m)
+    const lista = await screen.findByRole('region', { name: 'Movimientos de octubre' })
+    await userEvent.type(within(lista).getByRole('searchbox', { name: 'Buscar movimientos' }), 'aguacate')
+    expect(m.buscar).not.toHaveBeenCalled()
+
+    await userEvent.click(within(lista).getByRole('button', { name: 'Buscar «aguacate» en todos los meses' }))
+
+    expect(m.buscar).toHaveBeenCalledWith({ texto: 'aguacate', cuentaIds: [], categoriaIds: [] })
+    const otros = await within(lista).findByRole('region', { name: 'En otros meses' })
+    expect(within(otros).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(otros).getByRole('button', { name: /Aguacate Hass.*12 ago 2025 · Master Card BBVA/ })).toBeInTheDocument()
+
+    await userEvent.click(within(otros).getByRole('button', { name: /Aguacate Hass/ }))
+    expect(within(panel()).getByLabelText('Valor')).toHaveValue('7.000')
+  })
+
+  it('sends the ids of the accounts and categories whose name holds the text, accents aside', async () => {
+    const m = movimientos()
+    m.buscar = vi.fn(async () => [])
+    montar(m)
+    const lista = await screen.findByRole('region', { name: 'Movimientos de octubre' })
+    await userEvent.type(within(lista).getByRole('searchbox', { name: 'Buscar movimientos' }), 'nequí')
+    await userEvent.click(within(lista).getByRole('button', { name: /en todos los meses/ }))
+    expect(m.buscar).toHaveBeenCalledWith({ texto: 'nequí', cuentaIds: ['nequi'], categoriaIds: [] })
+    expect(await within(lista).findByText('Nada más con «nequí».')).toBeInTheDocument()
+  })
+
+  it('without a server search there is no button', async () => {
+    montar(movimientos())
+    const lista = await screen.findByRole('region', { name: 'Movimientos de octubre' })
+    await userEvent.type(within(lista).getByRole('searchbox', { name: 'Buscar movimientos' }), 'aguacate')
+    expect(within(lista).queryByRole('button', { name: /en todos los meses/ })).toBeNull()
+  })
+})
+
 describe('the Resumen and Movimientos tabs', () => {
   it('opens on Resumen the first time; Movimientos shows the list instead', async () => {
     montar(movimientos(), tablero(), null)

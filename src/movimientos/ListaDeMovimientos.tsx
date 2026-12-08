@@ -6,6 +6,8 @@ import { diaDe } from '../tablero/calculo'
 import { alternar, arbolDeGastos, dentroDelRango, pasaLaSeleccion, plano, textoDelRango, tocarDia, type Rango } from './filtros'
 import { FiltrosDelMes } from './FiltrosDelMes'
 import { MenuDeFila } from './MenuDeFila'
+import { BusquedaEnTodo } from './BusquedaEnTodo'
+import type { ConsultaEnTodo } from './fuente'
 import { rutaDeCategoria, type DatosDeMovimientos, type FilaDeMovimiento } from './reglas'
 
 /**
@@ -99,6 +101,7 @@ export function ListaDeMovimientos({
   alDuplicar,
   alBorrar,
   alVerFactura,
+  alBuscarEnTodo,
 }: {
   mes: string
   datos: DatosDeMovimientos
@@ -108,6 +111,8 @@ export function ListaDeMovimientos({
   alBorrar?: (m: FilaDeMovimiento) => Promise<void>
   /** With it, a row with a receipt offers «Ver factura» in its menu. */
   alVerFactura?: (m: FilaDeMovimiento, titulo: string) => void
+  /** With it, a search can look in every month, not only this one. */
+  alBuscarEnTodo?: (consulta: ConsultaEnTodo) => Promise<FilaDeMovimiento[]>
 }) {
   // F5 keeps the filters: they are remembered for this tab. The chosen
   // days only come back for the month they belong to.
@@ -305,6 +310,9 @@ export function ListaDeMovimientos({
             </div>
           )}
           {visibles.length === 0 && <p className="nota vacio">Ningún movimiento coincide.</p>}
+          {alBuscarEnTodo && buscado && (
+            <BusquedaEnTodo key={buscado} texto={busqueda.trim()} mes={mes} datos={datos} alBuscar={alBuscarEnTodo} alElegir={alElegir} />
+          )}
           {dias.map((d) => (
             <div key={d.dia} className={`dia${esDiaNoHabil(d.dia) ? ' no-habil' : ''}`}>
               <h3>
