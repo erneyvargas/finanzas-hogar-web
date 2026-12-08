@@ -1,0 +1,156 @@
+/* Same tokens as the phone app (lib/core/theme/tokens.dart). */
+:root {
+  --papel: #ffffff;
+  --fondo: #f3f4f3;
+  --tinta: #15181c;
+  /* Darker than the phone's #6c7178: that one gives 4.46:1 on --fondo, under the 4.5:1 of WCAG AA. */
+  --grafito: #5f646b;
+  --regla: #e2dfd8;
+  --marca: #00845d;
+  /* Green as text: a shade deeper, so it keeps 4.5:1 also on the green-tinted badges and rows. */
+  --marca-texto: #006b4b;
+  /* Text on --marca: white on the dark green, near-black on the light one of dark mode (white there is 2.6:1). */
+  --sobre-marca: #ffffff;
+  /* #dc2e2b of the phone gave 4.26:1 on the grey cells; this one keeps 4.5:1 on every light surface. */
+  --alerta: #c62828;
+  /* Text on --alerta: white on the light theme's red, near-black on the soft one of dark mode. */
+  --sobre-alerta: #ffffff;
+  --borde: #919191;
+  --radio: 16px;
+  font-family: 'Dosis', 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  color-scheme: light;
+}
+:root[data-tema='claro'] { color-scheme: light; }
+/* Dark: the system's, unless Ajustes says «Claro»; always with «Oscuro». */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) {
+    --papel: #111c2e;
+    --fondo: #0b1422;
+    --tinta: #edebe6;
+    --grafito: #9fa6ad;
+    --regla: #40557a;
+    --marca: #39b98d;
+    --marca-texto: #39b98d;
+    --sobre-marca: #0b1422;
+    --alerta: #ff7f70;
+    --sobre-alerta: #0b1422;
+    --borde: #688c8a;
+    color-scheme: dark;
+  }
+}
+:root[data-tema='oscuro'] {
+  --papel: #111c2e;
+  --fondo: #0b1422;
+  --tinta: #edebe6;
+  --grafito: #9fa6ad;
+  --regla: #40557a;
+  --marca: #39b98d;
+  --marca-texto: #39b98d;
+  --sobre-marca: #0b1422;
+  --alerta: #ff7f70;
+  --sobre-alerta: #0b1422;
+  --borde: #688c8a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); }
+h1 { font-weight: 700; margin: 0 0 8px; }
+.apagado { color: var(--grafito); }
+.error { color: var(--alerta); margin: 0; }
+.cargando { padding: 32px; text-align: center; color: var(--grafito); }
+
+button {
+  font: 600 16px/1 inherit;
+  font-family: inherit;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 18px;
+  background: var(--marca);
+  color: var(--sobre-marca);
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+button.secundario { background: transparent; color: var(--tinta); border: 1px solid var(--borde); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+
+.entrar { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+.tarjeta-entrar {
+  width: min(400px, 100%);
+  background: var(--papel);
+  border: 1px solid var(--regla);
+  border-radius: var(--radio);
+  padding: 28px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.08);
+}
+.logo-entrar { width: 56px; height: 56px; border-radius: 14px; margin-bottom: 6px; }
+.tarjeta-entrar h1 { color: var(--marca-texto); font-size: 28px; line-height: 1.15; margin: 0; }
+.tarjeta-entrar > p.apagado { margin: 0 0 12px; line-height: 1.4; }
+.tarjeta-entrar label { font-weight: 600; font-size: 14px; margin-top: 6px; }
+.tarjeta-entrar input {
+  font: inherit;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--borde);
+  background: var(--fondo);
+  color: var(--tinta);
+}
+.tarjeta-entrar input::placeholder { color: var(--grafito); opacity: 0.8; }
+.tarjeta-entrar input:focus { border-color: var(--marca); }
+.tarjeta-entrar button.google, .tarjeta-entrar button.entrar-boton { min-height: 50px; font-size: 17px; }
+.tarjeta-entrar button.entrar-boton { margin-top: 14px; font-weight: 700; }
+.tarjeta-entrar button.google { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.logo-google { flex: none; }
+.campo-clave { position: relative; }
+.campo-clave input { padding-right: 92px; }
+.campo-clave button.ver-clave {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%); margin: 0;
+  padding: 8px 12px; min-height: 36px; background: transparent; color: var(--marca-texto); font-size: 14px; font-weight: 700;
+}
+.tarjeta-entrar .separador { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; }
+.tarjeta-entrar .separador::before, .tarjeta-entrar .separador::after { content: ''; flex: 1; height: 1px; background: var(--regla); }
+/* Phone: no floating box; the form starts near the top, in reach before the keyboard covers it. */
+@media (max-width: 520px) {
+  .entrar { place-items: start center; padding: 0; }
+  .tarjeta-entrar { border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: max(48px, 8vh) 24px 32px; }
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--papel);
+  border-bottom: 1px solid var(--regla);
+}
+.marca-texto { font-weight: 700; font-size: 20px; color: var(--marca-texto); margin-right: auto; }
+.contenido { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+/* Rubro fill colors of the phone app (PaletaDeCategorias.rellenos*). */
+:root {
+  --p-arcilla: #c05800; --p-cacao: #754700; --p-mostaza: #b98f00; --p-oliva: #796d00;
+  --p-musgo: #7b9f00; --p-selva: #1d6a00; --p-laguna: #008783; --p-petroleo: #00a2b2;
+  --p-acero: #006982; --p-marino: #0096dd; --p-anil: #006ac1; --p-lavanda: #7c00c9;
+  --p-orquidea: #65006e; --p-ciruela: #ea1aab;
+  --sube: #c62828; --baja: #00714f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema='claro']) {
+    --p-arcilla: #ff8320; --p-cacao: #ffa400; --p-mostaza: #c99a00; --p-oliva: #fff000;
+    --p-musgo: #a6cd00; --p-selva: #54e914; --p-laguna: #00fef9; --p-petroleo: #00c5d4;
+    --p-acero: #00a3c6; --p-marino: #39c2ff; --p-anil: #009fff; --p-lavanda: #c37eff;
+    --p-orquidea: #d440e7; --p-ciruela: #ff4ec4;
+    --sube: #ff7f70; --baja: #39b98d;
+  }
+}
+:root[data-tema='oscuro'] {
+  --p-arcilla: #ff8320; --p-cacao: #ffa400; --p-mostaza: #c99a00; --p-oliva: #fff000;
+  --p-musgo: #a6cd00; --p-selva: #54e914; --p-laguna: #00fef9; --p-petroleo: #00c5d4;
+  --p-acero: #00a3c6; --p-marino: #39c2ff; --p-anil: #009fff; --p-lavanda: #c37eff;
+  --p-orquidea: #d440e7; --p-ciruela: #ff4ec4;
+  --sube: #ff7f70; --baja: #39b98d;
+}

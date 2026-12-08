@@ -1,0 +1,303 @@
+/* Movements by day (option A of the list proposals). */
+.filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.buscar-y-filtrar { flex: 1 1 260px; min-width: 0; display: flex; gap: 8px; }
+.filtros input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px; font: inherit; font-size: 15px;
+  border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); color: var(--tinta);
+}
+.chips { display: flex; gap: 6px; }
+button.chip {
+  height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; border-radius: 999px;
+  background: var(--papel); color: var(--tinta); border: 1px solid var(--regla);
+}
+button.chip[aria-pressed='true'] { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+/* One control, one choice: Todos · Gastos · Ingresos. */
+.segmentos { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--fondo); border: 1px solid var(--regla); }
+.segmentos button {
+  flex: 1; min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: transparent; color: var(--grafito);
+}
+.segmentos button:hover { color: var(--tinta); }
+.segmentos button[aria-pressed='true'] { background: var(--marca); color: var(--sobre-marca); font-weight: 700; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); }
+/* The order: a quiet button with room for a thumb. */
+button.orden {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  background: transparent; color: var(--marca-texto); border: 1px solid var(--regla); font-size: 14px; font-weight: 600;
+}
+button.orden:hover { border-color: var(--marca); }
+.resumen { margin-bottom: 4px; }
+/* Totals stay neutral: red and green belong to each movement, so a sum
+   never reads as one more movement. */
+.resumen .gasto, .resumen .ingreso { color: var(--tinta); }
+.dia h3 .gasto, .dia h3 .ingreso { color: var(--grafito); }
+.vacio { padding: 24px 0; text-align: center; }
+.dia h3 {
+  display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 4px;
+  font-size: 13px; font-weight: 700; color: var(--grafito);
+}
+.dia ul, .en-otros-meses ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--regla); }
+.dia li, .en-otros-meses li { border-bottom: 1px solid var(--regla); }
+button.buscar-en-todo { margin: 12px 0 4px; }
+p.buscar-en-todo { margin: 12px 0 4px; }
+.en-otros-meses { margin-top: 20px; }
+.en-otros-meses h3 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--grafito); }
+button.fila {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 8px; min-height: 56px;
+  background: transparent; color: var(--tinta); border-radius: 8px; text-align: left; font-weight: 400;
+}
+button.fila:hover, button.fila:focus-visible { background: color-mix(in srgb, var(--marca) 10%, transparent); }
+.fila-arriba { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; line-height: 1.25; }
+.fila-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-arriba .num { flex: none; white-space: nowrap; }
+.fila-abajo { display: flex; align-items: center; font-size: 13px; color: var(--grafito); min-width: 0; }
+.fila-abajo .cara { width: 18px; height: 18px; font-size: 9px; vertical-align: 0; }
+.fila-detalle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Filters of the month (option B of the filter proposals). */
+.lista-con-filtros { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.lista-filtrada { min-width: 0; }
+.filtros-del-mes { position: sticky; top: 16px; padding-right: 20px; border-right: 1px solid var(--regla); }
+.titulo-filtro {
+  margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--grafito);
+}
+.calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 0; margin-bottom: 6px; }
+.dia-semana { text-align: center; font-size: 12px; font-weight: 700; color: var(--grafito); padding-bottom: 2px; }
+button.dia-del-mes {
+  aspect-ratio: 1; padding: 0; border-radius: 8px; font-size: 12px; font-weight: 600;
+  color: var(--tinta); background: transparent; border: 1px solid transparent; position: relative;
+}
+/* Spend is a grey bar under the number; green is only for what is chosen. */
+.gasto-del-dia {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--grafito) 70%, transparent);
+}
+.gasto-del-dia.nivel-1 { width: 5px; }
+.gasto-del-dia.nivel-2 { width: 9px; }
+.gasto-del-dia.nivel-3 { width: 13px; }
+.gasto-del-dia.nivel-4 { width: 18px; background: var(--tinta); }
+button.dia-del-mes:hover { border-color: var(--marca); }
+/* The chosen days: a light band, with a ring on its two ends. */
+button.dia-del-mes[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--marca) 16%, transparent); color: var(--marca-texto); font-weight: 800; border-radius: 0;
+}
+button.dia-del-mes.inicio { border-radius: 9px 0 0 9px; box-shadow: inset 0 0 0 2px var(--marca); }
+button.dia-del-mes.fin { border-radius: 0 9px 9px 0; box-shadow: inset 0 0 0 2px var(--marca); }
+button.dia-del-mes.inicio.fin { border-radius: 9px; }
+.leyenda-calendario { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 18px; font-size: 12px; color: var(--grafito); }
+.muestra-festivo { font-style: normal; font-weight: 700; color: var(--alerta); }
+.leyenda-calendario i { display: inline-block; vertical-align: middle; margin-right: 4px; }
+.muestra-gasto { width: 14px; height: 3px; border-radius: 2px; background: var(--tinta); }
+.muestra-elegido { width: 13px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--marca); background: color-mix(in srgb, var(--marca) 16%, transparent); }
+div.titulo-filtro { display: flex; justify-content: space-between; align-items: baseline; }
+div.titulo-filtro .enlace { text-transform: none; letter-spacing: 0; font-size: 12px; padding: 0; }
+.cuantas {
+  font-size: 12px; font-weight: 700; color: var(--marca-texto); padding: 1px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--marca) 12%, transparent); white-space: nowrap;
+}
+.aviso-busqueda { font-size: 12px; margin: 0 0 6px; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--grafito) 9%, transparent); }
+.filtros-activos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+.activo {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; background: color-mix(in srgb, var(--marca) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--marca) 45%, transparent);
+}
+.activo button {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1;
+  background: color-mix(in srgb, var(--marca) 22%, transparent); color: var(--tinta);
+}
+/* Colombian holidays read in red, as on a printed calendar. */
+button.dia-del-mes.festivo { color: var(--alerta); }
+button.dia-del-mes.festivo[aria-pressed='true'] { color: var(--alerta); }
+.rubros { display: grid; gap: 2px; }
+.buscar-rubro {
+  width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; margin-bottom: 8px;
+  border-radius: 10px; border: 1px solid var(--borde); background: var(--papel); color: var(--tinta);
+}
+.sin-resultados { padding: 6px 2px; }
+.rubro + .rubro { margin-top: 6px; }
+button.casilla {
+  width: 100%; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 6px;
+  background: transparent; color: var(--tinta); font-size: 15px; font-weight: 600; border-radius: 8px; text-align: left;
+}
+button.casilla:hover { background: color-mix(in srgb, var(--marca) 8%, transparent); }
+button.casilla.de-categoria { padding-left: 30px; font-size: 14px; font-weight: 400; color: var(--grafito); }
+button.casilla .punto { margin-right: 0; }
+.caja {
+  width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; font-size: 11px; line-height: 1;
+  border: 1.5px solid var(--borde); border-radius: 4px; color: #fff;
+}
+button.casilla[aria-checked='true'] .caja, button.casilla[aria-checked='mixed'] .caja { background: var(--marca); border-color: var(--marca); }
+.casilla-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casilla-total { margin-left: auto; font-size: 13px; }
+button.enlace { padding: 0; background: transparent; color: var(--marca-texto); font-size: 14px; text-decoration: underline; }
+button.abrir-filtros { display: none; }
+@media (max-width: 900px) {
+  .lista-con-filtros { grid-template-columns: 1fr; gap: 12px; }
+  button.abrir-filtros {
+    display: inline-flex; align-items: center; gap: 6px; flex: none; height: 44px; padding: 0 14px;
+    background: var(--papel); color: var(--tinta); border: 1px solid var(--borde); border-radius: 12px; font-weight: 600; font-size: 15px;
+  }
+  button.abrir-filtros[aria-expanded='true'] { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+  button.abrir-filtros[aria-expanded='true'] .insignia { background: var(--sobre-marca); color: var(--marca-texto); }
+  /* The search row first, the opened filters right under it, then the list. */
+  .lista-con-filtros { display: flex; flex-direction: column; align-items: stretch; }
+  .lista-filtrada > .filtros .buscar-y-filtrar { flex: none; }
+  .lista-filtrada { display: contents; }
+  .lista-filtrada > * { order: 2; }
+  .lista-filtrada > .filtros { order: 0; flex-direction: column; align-items: stretch; margin-bottom: 0; }
+  .lista-con-filtros > .filtros-del-mes { order: 1; }
+  .segmentos { width: 100%; }
+  button.abrir-filtros .insignia { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--marca); color: var(--sobre-marca); font-size: 12px; text-align: center; }
+  .lista-con-filtros:not(.filtros-abiertos) .filtros-del-mes { display: none; }
+  .filtros-del-mes { position: static; padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--regla); }
+  .calendario { max-width: 340px; }
+}
+
+/* Resumen and Movimientos as tabs, so the list is not below the summary. */
+.pestanas { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--regla); }
+button.pestana {
+  padding: 10px 16px; border-radius: 0; background: transparent; color: var(--grafito);
+  font-size: 16px; font-weight: 700; border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+button.pestana[aria-selected='true'] { color: var(--marca-texto); border-bottom-color: var(--marca); }
+button.pestana:hover { color: var(--tinta); }
+.rubro-cabeza { display: flex; align-items: center; gap: 2px; }
+.rubro-cabeza button.casilla { flex: 1; min-width: 0; }
+button.plegar {
+  width: 32px; height: 32px; padding: 0; flex: none; border-radius: 8px;
+  background: transparent; color: var(--grafito); font-size: 14px;
+}
+button.plegar:hover { background: color-mix(in srgb, var(--marca) 8%, transparent); color: var(--tinta); }
+.resumen-y-orden { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+button.enlace.orden { text-decoration: none; font-weight: 600; }
+
+/* The rubro's face at the start of each movement, as the phone shows it. */
+.fila-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cara-de-rubro {
+  width: 36px; height: 36px; flex: none; border-radius: 50%; display: inline-grid; place-items: center;
+  background: var(--regla); color: var(--tinta); font-size: 13px; font-weight: 700;
+}
+img.cara-de-rubro { object-fit: cover; border: 1px solid var(--regla); }
+/* The range a second tap would choose, while the pointer is over a day. */
+button.dia-del-mes[data-previa='true'] {
+  background: color-mix(in srgb, var(--marca) 30%, var(--papel)); color: var(--tinta); border: 1px dashed var(--marca);
+}
+
+/* The date field: a button that opens react-day-picker, in the app's colors. */
+.campo-de-fecha { position: relative; }
+.panel button.fecha-elegida {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 9px 12px; border-radius: 10px; border: 1px solid var(--borde);
+  background: var(--papel); color: var(--tinta); font: inherit; font-weight: 400; text-align: left;
+}
+.panel button.fecha-elegida[aria-expanded='true'] { border-color: var(--marca); }
+.calendario-flotante {
+  position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; padding: 10px;
+  background: var(--papel); border: 1px solid var(--regla); border-radius: 14px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
+}
+.calendario-flotante .rdp-root {
+  --rdp-accent-color: var(--marca);
+  --rdp-accent-background-color: color-mix(in srgb, var(--marca) 14%, var(--papel));
+  --rdp-day-width: 38px; --rdp-day-height: 38px; --rdp-day_button-width: 36px; --rdp-day_button-height: 36px;
+  --rdp-today-color: var(--marca);
+  font-family: inherit; color: var(--tinta);
+}
+.calendario-flotante .rdp-caption_label { text-transform: capitalize; font-weight: 700; }
+.calendario-flotante .rdp-weekday { color: var(--grafito); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.calendario-flotante .rdp-day_button { font: inherit; font-weight: 600; padding: 0; background: transparent; color: inherit; border-radius: 10px; }
+.calendario-flotante .festivo .rdp-day_button { color: var(--alerta); }
+.calendario-flotante .rdp-selected .rdp-day_button { background: var(--marca); color: var(--sobre-marca); border-color: var(--marca); }
+.calendario-flotante .rdp-button_previous, .calendario-flotante .rdp-button_next { background: transparent; padding: 0; border-radius: 8px; }
+.calendario-flotante .rdp-chevron { fill: var(--marca); }
+
+/* The actions sit on the tabs' row, on the right, in the page's flow: they
+   never cover a row. On a narrow screen they wrap under the tabs. */
+.fila-de-pestanas {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px;
+  margin-bottom: 16px; border-bottom: 1px solid var(--regla);
+}
+.fila-de-pestanas .pestanas { margin-bottom: -1px; border-bottom: 0; }
+.acciones-del-tablero { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 8px; }
+.acciones-del-tablero button { padding: 10px 16px; font-size: 15px; }
+button.desde-factura { background: var(--papel); }
+button.registrar-flotante { display: none; }
+/* Phone: the tabs become a bar at the bottom, in reach of the thumb, and
+   «+ Registrar» a floating button above it; the other actions stay on top. */
+@media (max-width: 640px) {
+  .fila-de-pestanas { flex-direction: column; align-items: stretch; gap: 0; min-width: 0; max-width: 100%; border-bottom: 0; margin-bottom: 8px; }
+  .fila-de-pestanas > * { min-width: 0; max-width: 100%; }
+  .fila-de-pestanas .pestanas {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; margin: 0; gap: 0;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    background: var(--papel); border-top: 1px solid var(--regla); box-shadow: 0 -4px 16px rgb(0 0 0 / 0.06);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  button.pestana {
+    display: grid; place-items: center; gap: 2px; min-height: 56px; padding: 6px 2px; margin: 0;
+    font-size: 13px; white-space: nowrap; border-bottom: 0; border-top: 3px solid transparent; position: relative;
+  }
+  button.pestana[aria-selected='true'] { border-top-color: var(--marca); }
+  .pestana .insignia-de-pestana { position: absolute; top: 4px; right: 6px; margin: 0; min-width: 18px; padding: 1px 5px; font-size: 11px; line-height: 14px; }
+  .acciones-del-tablero { margin-left: 0; flex-wrap: nowrap; overflow-x: auto; padding: 0 0 4px; scrollbar-width: none; }
+  .acciones-del-tablero:not(:has(button:not(.registrar):not(.desde-factura):not(.de-cuentas))) { display: none; }
+  .acciones-del-tablero button.desde-factura, .acciones-del-tablero button.de-cuentas { display: none; }
+  /* The «+» menu on Cuentas, opening upward from the button. */
+  .menu-del-mas {
+    position: fixed; z-index: 9; right: 16px; bottom: calc(56px + 16px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+    display: grid; gap: 4px; min-width: 220px; padding: 8px;
+    background: var(--papel); border: 1px solid var(--regla); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  }
+  .menu-del-mas button { text-align: left; background: transparent; color: var(--tinta); font-weight: 600; padding: 12px; min-height: 44px; }
+  .menu-del-mas button:hover { background: var(--fondo); }
+  .con-panel .menu-del-mas { visibility: hidden; }
+  .acciones-del-tablero button { flex: none; white-space: nowrap; padding: 9px 14px; }
+  .acciones-del-tablero button.registrar { display: none; }
+  button.registrar-flotante {
+    display: grid; place-items: center; position: fixed; z-index: 9; right: 16px;
+    bottom: calc(56px + 16px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; padding: 0;
+    border-radius: 18px; line-height: 0; box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+  }
+  /* Room for the bar and the button under the last row. */
+  .contenido { padding-bottom: calc(56px + 88px + env(safe-area-inset-bottom, 0px)); }
+  .con-panel .pestanas, .con-panel button.registrar-flotante { visibility: hidden; }
+  /* Going down, the «+» slides away (it covered the chart); going up, it is back. */
+  button.registrar-flotante { transition: transform 0.25s ease, opacity 0.25s ease; }
+  .lugar-del-flotante {
+    display: block; position: fixed; right: 16px; width: 56px; height: 56px; pointer-events: none; visibility: hidden;
+    bottom: calc(56px + 16px + env(safe-area-inset-bottom, 0px));
+  }
+  button.registrar-flotante.oculto { transform: translateY(calc(100% + 32px)); opacity: 0; pointer-events: none; }
+  /* Tabs: a glyph over the name, as in the phone app. */
+  /* .glifo paints white for the category faces: the tab icon takes its tab's color instead. */
+  .glifo.icono-pestana { display: block; color: inherit; font-size: 22px; }
+  .nombre-pestana { font-size: 12px; line-height: 1.1; }
+  button.pestana { min-height: 60px; gap: 3px; padding: 6px 0; }
+  .pestana .insignia-de-pestana { top: 3px; right: calc(50% - 22px); }
+  /* One top row: the month in the middle, ⋯ on the right; the name is on the app icon. */
+  .barra { flex-wrap: nowrap; gap: 4px; padding: 6px 8px 6px 4px; }
+  .barra .marca-texto, .barra button.salir, .barra .correo { display: none; }
+  .selector-mes { order: 0; flex: 1; justify-content: center; text-align: center; }
+  .mes-visible { white-space: nowrap; }
+  /* Cuentas: the month keeps the row; «Saldos al …» does not fit beside it. */
+  .barra:has(.selector-mes) .saldos-de-hoy { display: none; }
+  .saldos-de-hoy { flex: 1; text-align: center; }
+  .selector-mes .flecha { min-width: 44px; min-height: 44px; font-size: 24px; }
+  .selector-mes span { min-width: 0; font-size: 18px; }
+  .menu-de-la-barra { display: block; }
+  /* As wide as ⋯, on the left, so the month sits in the true middle. */
+  .barra::before { content: ''; width: 44px; flex: none; }
+  /* Tabs with no month (Por vencer, Deudas): the name on the left, ⋯ on the right. */
+  .barra:not(:has(.selector-mes))::before { display: none; }
+  .barra:not(:has(.selector-mes)) .marca-texto { display: block; padding-left: 12px; font-size: 18px; }
+  /* What matters day to day first: what there is and what is left. */
+  .rejilla .tarjeta-ingresos { order: -1; }
+  .contenido { padding-top: 12px; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  button.registrar-flotante { transition: none; }
+}
+.con-panel .acciones-del-tablero { visibility: hidden; }
+/* The summary's table rules (padding, lines, right alignment) must not reach the calendar. */
+.calendario-flotante th, .calendario-flotante td { padding: 0; border: 0; text-align: center; white-space: normal; }

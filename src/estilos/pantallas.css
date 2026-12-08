@@ -1,0 +1,57 @@
+/* Short screens (a 768 px laptop): the register panel drops what the eye does not need, to fit without scrolling. */
+@media (max-height: 820px) {
+  .cabecera-monto > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .monto { font-size: 36px; }
+  .panel-cabeza { margin-bottom: 4px; }
+}
+
+/* Phone only: the top bar's ⋯ (account, «Desde factura», Salir). */
+.menu-de-la-barra { position: relative; }
+/* Wide screens keep the name, Salir and the tabs' plain text. */
+@media (min-width: 641px) {
+  .icono-pestana, .menu-de-la-barra { display: none; }
+}
+button.mas-opciones { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: transparent; color: var(--tinta); font-size: 24px; border-radius: 12px; }
+.menu-de-la-barra-lista {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 240px; display: grid; gap: 4px; padding: 8px;
+  background: var(--papel); border: 1px solid var(--regla); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+.menu-de-la-barra-lista p { margin: 4px 8px 6px; font-size: 13px; overflow-wrap: anywhere; }
+.menu-de-la-barra-lista button { text-align: left; background: transparent; color: var(--tinta); font-weight: 600; padding: 12px; min-height: 44px; }
+.menu-de-la-barra-lista button:hover { background: var(--fondo); }
+.menu-de-la-barra-lista button.salir-del-menu { color: var(--alerta); }
+
+/* «Últimos seis meses»: each bar's total on top, and which color is which rubro. */
+svg text.total-de-barra { fill: var(--tinta); font-size: 11px; }
+.nota-tendencia { margin: 4px 0 0; font-size: 13px; }
+.leyenda-tendencia { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--grafito); }
+.leyenda-tendencia li { display: inline-flex; align-items: center; gap: 6px; }
+.leyenda-tendencia i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.pv-no-alcanza { color: var(--tinta); }
+
+/* The row a calendar circle led to: a ring that fades, so the eye lands on it. */
+.lista-v li { scroll-margin: 96px 0 160px; }
+.lista-v li:focus { outline: none; }
+.lista-v li.destacada { animation: pago-destacado 2.4s ease-out; border-radius: 10px; }
+@keyframes pago-destacado {
+  0%, 40% { background: color-mix(in srgb, var(--marca) 22%, transparent); box-shadow: inset 0 0 0 2px var(--marca); }
+  100% { background: transparent; box-shadow: inset 0 0 0 2px transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lista-v li.destacada { animation: none; background: color-mix(in srgb, var(--marca) 18%, transparent); }
+}
+
+/* Under a shortcut whose name repeats, whose it is. */
+.atajo-rubro { display: block; margin-top: -2px; font-size: 12px; line-height: 1.2; color: var(--grafito); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* The confirmation after a save: a green tick, the amount and where it went.
+   On the phone it rises above the tabs and the «+», never over them. */
+.aviso-guardado .visto { flex: none; color: var(--marca-texto); margin-left: -4px; }
+.aviso-guardado > span { min-width: 0; }
+@media (max-width: 640px) {
+  .aviso-flotante {
+    left: 12px; right: 12px; transform: none; width: auto;
+    bottom: calc(56px + 16px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@keyframes aviso-sube { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }

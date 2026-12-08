@@ -1,0 +1,37 @@
+/* Register panel: the optional fields, folded under «Más detalles». */
+button.mas-detalles {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 2px; text-align: left;
+  background: transparent; color: var(--tinta); border: 0; border-top: 1px solid var(--regla); border-radius: 0;
+  font-weight: 600; font-size: 14px;
+}
+button.mas-detalles .resumen-detalles {
+  flex: 1; min-width: 0; text-align: right; font-weight: 400; font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+button.mas-detalles .chevron { font-size: 18px; line-height: 1; color: var(--grafito); transition: rotate 0.15s; }
+button.mas-detalles[aria-expanded='true'] .chevron { rotate: 90deg; }
+.detalles { display: flex; flex-direction: column; gap: 12px; }
+.categoria-puesta { margin: -4px 0 0; font-size: 13px; }
+
+/* Movements registered without network, waiting on this device. */
+.pendientes {
+  display: grid; gap: 6px; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; font-size: 14px;
+  background: color-mix(in srgb, var(--marca) 10%, transparent); border: 1px solid color-mix(in srgb, var(--marca) 35%, transparent);
+}
+.pendientes-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pendientes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pendientes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pendientes li .error { color: var(--alerta); font-size: 13px; flex-basis: 100%; }
+.pendiente-acciones { display: flex; gap: 8px; }
+
+/* Register panel: what this household registers again and again, one tap away. */
+.repetir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
+.repetir > span { font-size: 13px; margin-right: 2px; }
+.repetir button.chip { display: inline-flex; gap: 6px; align-items: center; }
+.repetir .num { font-size: 13px; }
+.monto-sugerido { margin: -4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; }
+.monto-sugerido button.enlace { font-size: 13px; }
+
+/* Search in every month: what came, and the next page on request. */
+.en-otros-meses .resumen-de-busqueda { margin: 0 0 6px; }
+.en-otros-meses button.ver-mas { margin-top: 8px; width: 100%; }

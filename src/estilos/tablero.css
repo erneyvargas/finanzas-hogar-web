@@ -1,0 +1,197 @@
+/* The month dashboard. */
+.selector-mes { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.selector-mes span { min-width: 130px; text-align: center; }
+.flecha { background: transparent; color: var(--tinta); padding: 6px 10px; font-size: 20px; }
+.flecha:disabled { color: var(--regla); }
+.correo { font-size: 14px; }
+.rejilla { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.tarjeta { background: var(--papel); border: 1px solid var(--regla); border-radius: var(--radio); padding: 16px 18px; min-width: 0; }
+.tarjeta h2 { margin: 0 0 10px; font-size: 15px; color: var(--grafito); font-weight: 600; }
+.tarjeta.ancha { grid-column: span 2; }
+.grande { font-size: 40px; font-weight: 700; line-height: 1; margin: 0 0 8px; }
+.num { font-variant-numeric: tabular-nums; }
+.nota { font-size: 14px; color: var(--grafito); margin: 0; }
+.sube { color: var(--sube); font-weight: 600; }
+.baja { color: var(--baja); font-weight: 600; }
+.barra-apilada { display: flex; gap: 2px; height: 18px; border-radius: 9px; overflow: hidden; }
+.leyenda { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.leyenda li { display: flex; align-items: center; gap: 6px; }
+.leyenda li b { margin-left: auto; }
+.leyenda i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.tabla-envoltura { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--regla); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--grafito); font-weight: 600; font-size: 13px; }
+.celda { border-radius: 6px; padding: 3px 6px; display: inline-block; }
+svg text { fill: var(--grafito); font-family: inherit; font-size: 12px; }
+@media (max-width: 900px) {
+  .rejilla { grid-template-columns: 1fr; }
+  .tarjeta.ancha { grid-column: auto; }
+  .correo { display: none; }
+  /* Phone: brand and Salir on top, the month and Registrar below. */
+  .barra { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+  .barra .secundario { order: 2; }
+  .selector-mes { order: 3; }
+  .selector-mes span { min-width: 120px; }
+  .contenido { padding: 16px; }
+}
+
+/* Movements list and the side panel (option A of the register proposals). */
+.movimientos { margin-top: 16px; }
+.gasto { color: var(--alerta); font-weight: 600; }
+.ingreso { color: var(--marca-texto); font-weight: 600; }
+.punto { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; flex: none; }
+.cara {
+  width: 22px; height: 22px; border-radius: 6px; display: inline-grid; place-items: center; flex: none;
+  background: var(--grafito); color: var(--papel); font-size: 10px; font-weight: 700; margin-right: 6px; vertical-align: -5px;
+}
+img.cara { object-fit: cover; background: var(--papel); border: 1px solid var(--regla); }
+.marco.con-panel { padding-right: 400px; }
+.panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 400px; overflow-y: auto; overscroll-behavior: contain; z-index: 10;
+  background: var(--papel); border-left: 1px solid var(--regla); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.08);
+  padding: 18px;
+}
+.panel-cabeza { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.panel-cabeza h2 { margin: 0; font-size: 20px; }
+.panel-cuerpo { display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.panel { display: flex; flex-direction: column; }
+.campo { display: grid; gap: 4px; position: relative; min-width: 0; }
+.campo label, .campo legend { font-size: 13px; color: var(--grafito); font-weight: 600; padding: 0; }
+fieldset.campo { border: 0; margin: 0; padding: 0; }
+.panel input, .panel select, .panel textarea {
+  font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--borde);
+  background: var(--papel); color: var(--tinta); width: 100%;
+}
+.panel input:disabled { color: var(--grafito); }
+.cabecera-monto { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--regla); }
+.cabecera-monto > label { text-align: center; font-size: 13px; color: var(--grafito); font-weight: 600; }
+.monto { display: flex; align-items: baseline; justify-content: center; gap: 4px; font-size: 40px; font-weight: 800; line-height: 1.1; }
+.monto.gasto { color: var(--alerta); }
+.monto.ingreso { color: var(--marca-texto); }
+.panel .monto input {
+  font: inherit; color: inherit; border: 0; padding: 0; min-width: 1.2ch; max-width: 100%; text-align: left; background: transparent; outline: none;
+}
+/* No line under the amount (the user asked): the big number and its blinking caret say it is the field. */
+.panel .monto input, .panel .monto input:focus { border: 0; border-radius: 0; box-shadow: none; }
+.alternar { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--fondo); }
+.alternar button { flex: 1; background: transparent; color: var(--grafito); border: 0; border-radius: 999px; padding: 8px; font-weight: 600; }
+.alternar button[aria-pressed='true'] { font-weight: 700; }
+.alternar button[aria-pressed='true']:first-child { background: var(--alerta); color: var(--sobre-alerta); }
+.alternar button[aria-pressed='true']:last-child { background: var(--marca); color: var(--sobre-marca); }
+.etiqueta { font-size: 13px; color: var(--grafito); font-weight: 600; }
+.categoria-elegida {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; text-align: left;
+  border: 1px solid var(--borde); border-radius: 12px; background: var(--papel); color: var(--tinta);
+}
+.categoria-texto { flex: 1; display: grid; }
+.categoria-texto b { font-size: 17px; }
+.categoria-texto span { font-size: 13px; }
+.cambiar { font-size: 13px; font-weight: 700; color: var(--marca-texto); }
+.dos-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pie { position: sticky; bottom: -18px; margin: auto -18px -18px; padding: 12px 18px 16px; background: var(--papel); border-top: 1px solid var(--regla); }
+.guardar { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; border-radius: 14px; }
+.elegida { display: flex; align-items: center; font-weight: 600; }
+.sugerencias {
+  list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--regla); border-radius: 10px; overflow: hidden;
+  background: var(--papel); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+.sugerencias li { padding: 8px 12px; border-bottom: 1px solid var(--regla); cursor: pointer; display: flex; align-items: center; }
+.sugerencias li:last-child { border-bottom: 0; }
+.sugerencias li:hover, .sugerencias li[aria-selected='true'] { background: color-mix(in srgb, var(--marca) 12%, transparent); }
+.cuenta-elegida {
+  display: flex; align-items: center; gap: 4px; font-size: 18px; padding: 10px 12px;
+  border: 2px solid var(--marca); border-radius: 10px;
+}
+.cuenta-elegida .saldo { margin-left: auto; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip {
+  display: inline-flex; align-items: center; background: transparent; color: var(--tinta);
+  border: 1px solid var(--regla); border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13px;
+}
+.cuenta select { margin-top: 6px; }
+.aviso {
+  display: grid; gap: 8px; border-radius: 10px; padding: 10px 12px; font-size: 14px;
+  background: color-mix(in srgb, var(--alerta) 12%, transparent); color: var(--tinta);
+}
+.aviso button { justify-self: start; padding: 8px 14px; }
+.acciones, .confirmar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.confirmar span { width: 100%; font-weight: 600; }
+button.peligro { background: var(--alerta); }
+/* Deleting reads apart from the other actions: red, at the far end. */
+button.secundario.borrar-movimiento { color: var(--alerta); border-color: color-mix(in srgb, var(--alerta) 50%, var(--borde)); margin-left: auto; }
+@media (max-width: 900px) {
+  .marco.con-panel { padding-right: 0; }
+  .panel { width: 100%; }
+  /* The panel covers the page: a second scroll behind it only gets in the way. */
+  html:has(.marco.con-panel) { overflow: hidden; }
+}
+
+/* Google sign-in, above the email form. */
+button.google { background: var(--papel); color: var(--tinta); border: 1px solid var(--borde); }
+.separador { text-align: center; font-size: 14px; margin: 4px 0; }
+/*
+ * Global skeleton. Define ONCE (styles.css / styles.scss) and reuse everywhere.
+ * Map --sk-ink to the project's muted-text token: the tone is translucent ink,
+ * so it shows on white, grey, tinted and dark surfaces alike. A tone taken from
+ * a background token (canvas, border) vanishes on surfaces of that same grey.
+ */
+:root {
+  --sk-ink: var(--grafito);
+  --sk-radius: 6px;
+  --sk-duration: 1.4s;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--sk-radius);
+  background-color: color-mix(in srgb, var(--sk-ink) 14%, transparent);
+  background-image: linear-gradient(90deg, transparent 0,
+    color-mix(in srgb, var(--sk-ink) 16%, transparent) 50%, transparent 100%);
+  background-repeat: no-repeat;
+  /* Fixed attachment = every bar on the page shares one sweep: they shimmer in sync. */
+  background-size: 50vw 100%;
+  background-attachment: fixed;
+  animation: skeleton-sweep var(--sk-duration) ease-in-out infinite;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes skeleton-sweep {
+  from { background-position: -50vw 0; }
+  to   { background-position: 100vw 0; }
+}
+
+/* Shapes */
+.skeleton--circle { border-radius: 9999px; aspect-ratio: 1; }
+.skeleton--pill   { border-radius: 9999px; }
+
+/* A text bar centered in its line box: set --sk-line to the measured line height. */
+.skeleton--text {
+  height: 11px;
+  margin-block: calc((var(--sk-line, 20px) - 11px) / 2);
+}
+
+/* Widths: vary them so lines do not look like equal bars. */
+.sk-w100 { width: 100%; } .sk-w80 { width: 80%; } .sk-w65 { width: 65%; }
+.sk-w50  { width: 50%; }  .sk-w40 { width: 40%; } .sk-w30 { width: 30%; }
+
+/* Skeleton container: appears only after 200ms, so a fast load never flashes it. */
+.sk-delay { animation: sk-fade-in 0.2s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both; }
+
+/* Content that replaces the skeleton fades in over the same box. */
+.sk-enter { animation: sk-fade-in 0.2s cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes sk-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Screen-reader-only status text. */
+.sk-sr {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background-image: none; }
+  .sk-delay, .sk-enter { animation: none; }
+}
+.fallo { display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
