@@ -611,8 +611,17 @@ button.registrar-flotante { display: none; }
   button.pestana[aria-selected='true'] { border-top-color: var(--marca); }
   .pestana .insignia-de-pestana { position: absolute; top: 4px; right: 6px; margin: 0; min-width: 18px; padding: 1px 5px; font-size: 11px; line-height: 14px; }
   .acciones-del-tablero { margin-left: 0; flex-wrap: nowrap; overflow-x: auto; padding: 0 0 4px; scrollbar-width: none; }
-  .acciones-del-tablero:not(:has(button:not(.registrar):not(.desde-factura))) { display: none; }
-  .acciones-del-tablero button.desde-factura { display: none; }
+  .acciones-del-tablero:not(:has(button:not(.registrar):not(.desde-factura):not(.de-cuentas))) { display: none; }
+  .acciones-del-tablero button.desde-factura, .acciones-del-tablero button.de-cuentas { display: none; }
+  /* The «+» menu on Cuentas, opening upward from the button. */
+  .menu-del-mas {
+    position: fixed; z-index: 9; right: 16px; bottom: calc(56px + 16px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+    display: grid; gap: 4px; min-width: 220px; padding: 8px;
+    background: var(--papel); border: 1px solid var(--regla); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+  }
+  .menu-del-mas button { text-align: left; background: transparent; color: var(--tinta); font-weight: 600; padding: 12px; min-height: 44px; }
+  .menu-del-mas button:hover { background: var(--fondo); }
+  .con-panel .menu-del-mas { visibility: hidden; }
   .acciones-del-tablero button { flex: none; white-space: nowrap; padding: 9px 14px; }
   .acciones-del-tablero button.registrar { display: none; }
   button.registrar-flotante {
@@ -968,6 +977,9 @@ button.nombre-de-cuenta {
 button.nombre-de-cuenta span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cara.grande { width: 30px; height: 30px; border-radius: 8px; font-size: 11px; }
 .cara.enorme { width: 48px; height: 48px; border-radius: 12px; font-size: 16px; margin-right: 0; }
+td.cuenta .principal { margin-left: 8px; vertical-align: middle; }
+td.cuenta:has(.principal) button.nombre-de-cuenta { display: inline-flex; vertical-align: middle; max-width: calc(100% - 84px); }
+.contexto-patrimonio { margin: -6px 2px 14px; font-size: 13px; }
 .principal { font-size: 12px; font-weight: 700; color: var(--marca); border: 1px solid var(--marca); border-radius: 6px; padding: 0 5px; }
 .ver-mas { margin-top: 12px; }
 .cabeza-de-cuenta { display: flex; gap: 12px; align-items: center; }
@@ -1004,10 +1016,13 @@ button.intercambio {
   .libro td.tipo { display: none; }
   .libro td.det { grid-column: 1 / 3; grid-row: 2; padding-left: 34px; font-size: 12px; }
   .libro tr.grupo th, .libro tr.grupo td { padding: 8px 12px 6px; }
-  .ecuacion { gap: 8px 12px; }
+  /* Phone: the sum as three rows, the result under a rule, never an «=» left alone at a line end. */
+  .ecuacion { display: grid; gap: 0; padding: 4px 0 8px; }
+  .ecuacion > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; }
+  .ecuacion .op { display: none; }
   .ecuacion strong { font-size: 20px; }
-  .ecuacion .total { flex-basis: 100%; }
-  .ecuacion .op { font-size: 18px; }
+  .ecuacion .total { border-top: 1px solid var(--regla); margin-top: 4px; padding-top: 10px; }
+  .ecuacion .total strong { font-size: 28px; }
 }
 
 /* ── Por vencer (proposal 1, «El mes en círculos»; ported from Moxen Vencimientos) ── */

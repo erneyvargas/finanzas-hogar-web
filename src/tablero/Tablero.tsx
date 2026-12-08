@@ -474,12 +474,31 @@ export function Tablero({
   // The floating «+» steps aside while the page goes down (it covered the
   // chart's current month) and comes back as soon as it goes up.
   const [flotanteOculto, setFlotanteOculto] = useState(false)
+  const [menuFlotante, setMenuFlotante] = useState(false)
+  const flotante = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuFlotante) return
+    const fuera = (e: PointerEvent) => {
+      if (!flotante.current?.contains(e.target as Node)) setMenuFlotante(false)
+    }
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuFlotante(false)
+    }
+    document.addEventListener('pointerdown', fuera)
+    document.addEventListener('keydown', tecla)
+    return () => {
+      document.removeEventListener('pointerdown', fuera)
+      document.removeEventListener('keydown', tecla)
+    }
+  }, [menuFlotante])
   useEffect(() => {
     let antes = window.scrollY
     const alMover = () => {
       const ahora = window.scrollY
       if (Math.abs(ahora - antes) < 8) return
-      setFlotanteOculto(ahora > antes && ahora > 80)
+      const bajando = ahora > antes && ahora > 80
+      setFlotanteOculto(bajando)
+      if (bajando) setMenuFlotante(false)
       antes = ahora
     }
     window.addEventListener('scroll', alMover, { passive: true })
@@ -556,10 +575,10 @@ export function Tablero({
               <div className="acciones-del-tablero" role="toolbar" aria-label="Acciones">
                 {verCuentas && (
                   <>
-                    <button className="secundario" disabled={!datosDeCuentas} onClick={() => abrirCuentas({ v: 'nueva' })}>
+                    <button className="secundario de-cuentas" disabled={!datosDeCuentas} onClick={() => abrirCuentas({ v: 'nueva' })}>
                       Nueva cuenta
                     </button>
-                    <button className="secundario" disabled={!datosDeCuentas} onClick={() => abrirCuentas({ v: 'transferir' })}>
+                    <button className="secundario de-cuentas" disabled={!datosDeCuentas} onClick={() => abrirCuentas({ v: 'transferir' })}>
                       Transferir
                     </button>
                   </>
@@ -580,17 +599,34 @@ export function Tablero({
         )}
         {/* Phone: the same «+ Registrar» as a floating button, reachable from anywhere in a long list (CSS shows it). */}
         {movimientos && (
-          <button
-            className={`registrar-flotante${flotanteOculto ? ' oculto' : ''}`}
-            aria-label="Registrar movimiento"
-            disabled={!lista}
-            onClick={() => abrir(null)}
-          >
-            {/* Drawn, not typed: a font's «+» sits off the middle. */}
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-              <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-            </svg>
-          </button>
+          <div className={`flotante${flotanteOculto ? ' oculto' : ''}`} ref={flotante}>
+            {/* On Cuentas the «+» also holds the tab's own actions, so they need no row on top. */}
+            {menuFlotante && verCuentas && (
+              <div className="menu-del-mas">
+                <button type="button" onClick={() => { setMenuFlotante(false); abrir(null) }}>
+                  Registrar movimiento
+                </button>
+                <button type="button" disabled={!datosDeCuentas} onClick={() => { setMenuFlotante(false); abrirCuentas({ v: 'transferir' }) }}>
+                  Transferir
+                </button>
+                <button type="button" disabled={!datosDeCuentas} onClick={() => { setMenuFlotante(false); abrirCuentas({ v: 'nueva' }) }}>
+                  Nueva cuenta
+                </button>
+              </div>
+            )}
+            <button
+              className={`registrar-flotante${flotanteOculto ? ' oculto' : ''}`}
+              aria-label={verCuentas ? 'Agregar' : 'Registrar movimiento'}
+              aria-expanded={verCuentas ? menuFlotante : undefined}
+              disabled={!lista}
+              onClick={() => (verCuentas ? setMenuFlotante(!menuFlotante) : abrir(null))}
+            >
+              {/* Drawn, not typed: a font's «+» sits off the middle. */}
+              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+                <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         )}
         {error && <Fallo texto={error} alReintentar={reintentar} />}
         {!error && esqueleto && (verResumen || verLista) && <Esqueleto mes={mes} conResumen={verResumen} conLista={verLista} />}

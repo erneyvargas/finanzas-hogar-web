@@ -38,6 +38,7 @@ export function Cuentas({
   const [verSaldadas, setVerSaldadas] = useState(false)
   const [verArchivadas, setVerArchivadas] = useState(false)
   const l = libroDe(datos.cuentas, orden)
+  const aCuotas = l.creditos.filter((c) => c.tipo === 'liability').reduce((s, c) => s + debes(c), 0)
 
   if (datos.cuentas.length === 0) {
     return <p className="tarjeta nota">Todavía no tienes cuentas. Crea la primera con «Nueva cuenta».</p>
@@ -70,6 +71,13 @@ export function Cuentas({
           <strong>{conSigno(l.patrimonio)}</strong>
         </div>
       </section>
+      {/* A negative net worth reads as alarm; say what the debt is made of. */}
+      {l.patrimonio < 0 && aCuotas > 0 && (
+        <p className="nota contexto-patrimonio">
+          De lo que debes, {dinero(aCuotas)} son créditos que se pagan a cuotas
+          {l.debes - aCuotas > 0 ? ` y ${dinero(l.debes - aCuotas)} tarjetas u otras deudas` : ''}.
+        </p>
+      )}
 
       <div className="chips orden" role="group" aria-label="Ordenar">
         {ORDENES.map((o) => (
@@ -89,7 +97,7 @@ export function Cuentas({
               <th scope="col">Saldo</th>
             </tr>
           </thead>
-          <Grupo nombre="Corrientes" total={`Tienes ${dinero(l.totalCorrientes)}`}>
+          <Grupo nombre="Corrientes" total={`Total ${dinero(l.totalCorrientes)}`}>
             {filas(l.corrientes)}
           </Grupo>
           <Grupo nombre="Créditos" total={`Debes ${dinero(l.debes)}`} rojo>
@@ -137,7 +145,6 @@ function Grupo({ nombre, total, rojo, children }: { nombre: string; total?: stri
 /** The Detalle cell: the card's limit and due day, the loan's installments, the principal badge. */
 function Detalle({ c, datos }: { c: CuentaConSaldo; datos: DatosDeCuentas }) {
   const partes: React.ReactNode[] = []
-  if (c.principal) partes.push(<span key="p" className="principal">Principal</span>)
   if (c.tipo === 'credit_card') {
     const queda = disponible(c)
     if (c.cupo != null && queda != null) {
@@ -186,6 +193,7 @@ function FilaDeCuenta({
           <Cara nombre={c.nombre} foto={c.foto} clase="cara grande" />
           <span>{c.nombre}</span>
         </button>
+        {c.principal && <span className="principal">Principal</span>}
       </td>
       <td className="tipo">{etiquetaDeCuenta(c)}</td>
       <td className="det">

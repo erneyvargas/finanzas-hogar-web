@@ -118,7 +118,7 @@ describe('the accounts tab', () => {
     expect(within(resumen).getByText('$1.168.140')).toBeInTheDocument()
     expect(within(resumen).getByText('$6.067.500')).toBeInTheDocument()
     expect(within(resumen).getByText('−$4.899.360')).toBeInTheDocument()
-    expect(within(grupo('Corrientes')).getByText('Tienes $268.140')).toBeInTheDocument()
+    expect(within(grupo('Corrientes')).getByText('Total $268.140')).toBeInTheDocument()
     expect(within(grupo('Créditos')).getByText('Debes $6.067.500')).toBeInTheDocument()
     expect(within(grupo('Activos')).getAllByRole('row')[0]).toHaveTextContent('Activos$900.000')
     expect(nombresDe(grupo('Corrientes'))).toEqual(['Bono alimentación', 'Nequi Karen', 'Efectivo'])
@@ -399,6 +399,23 @@ describe('editing an account', () => {
       }),
     )
     expect(f.subirFoto).toHaveBeenCalledWith('h1', 'efe', archivo)
+  })
+})
+
+describe('the phone\'s «+» on Cuentas', () => {
+  it('opens a menu with Registrar movimiento, Transferir and Nueva cuenta; Escape closes it', async () => {
+    await montar()
+    const mas = screen.getByRole('button', { name: 'Agregar' })
+    expect(mas).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(mas)
+    const menu = mas.parentElement!.querySelector('.menu-del-mas') as HTMLElement
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['Registrar movimiento', 'Transferir', 'Nueva cuenta'])
+    await userEvent.keyboard('{Escape}')
+    expect(mas).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(mas)
+    await userEvent.click(within(mas.parentElement!.querySelector('.menu-del-mas') as HTMLElement).getByRole('button', { name: 'Transferir' }))
+    expect(within(panel()).getByRole('button', { name: /^De / })).toBeInTheDocument()
   })
 })
 
