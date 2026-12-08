@@ -706,6 +706,32 @@ describe('loading shapes', () => {
   })
 })
 
+describe('the balance after each movement', () => {
+  it('each row says what was left in the account after it, running back from the month end', async () => {
+    const f = fuente()
+    f.saldoAl = vi.fn(async () => 47_890)
+    await montar(f)
+    const p = await abrir('Nequi Karen')
+    const lista = await within(p).findByRole('list', { name: 'Movimientos de octubre' })
+    await waitFor(() => expect(lista.querySelectorAll('.saldo-tras')).toHaveLength(3))
+    expect([...lista.querySelectorAll('.saldo-tras')].map((x) => x.textContent)).toEqual([
+      'Quedó $47.890',
+      'Quedó $50.490',
+      'Quedó $70.490',
+    ])
+  })
+
+  it('without the month-end balance the list still shows, with no balances', async () => {
+    const f = fuente()
+    f.saldoAl = vi.fn(async () => Promise.reject(new Error('red')))
+    await montar(f)
+    const p = await abrir('Nequi Karen')
+    const lista = await within(p).findByRole('list', { name: 'Movimientos de octubre' })
+    expect(within(lista).getByText('Buseta')).toBeInTheDocument()
+    expect(lista.querySelector('.saldo-tras')).toBeNull()
+  })
+})
+
 describe('downloading an account to Excel', () => {
   it('Descargar Excel sends the month rows, the balance running back from the month end, and the file name', async () => {
     const f = fuente()

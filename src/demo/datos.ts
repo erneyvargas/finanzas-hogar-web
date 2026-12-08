@@ -161,11 +161,11 @@ export const cuentas: FuenteDeCuentas = {
     categoriasDeGasto: CATEGORIAS.map(([id, , nombre]) => ({ id: `s-${id}`, ruta: nombre })),
   }),
   movimientos: async (cuentaId, mes) =>
-    MOVIMIENTOS.filter((m) => m.cuentaId === cuentaId && m.fecha.startsWith(mes)).map((m) => ({
+    [...MOVIMIENTOS].sort((a, b) => b.fecha.localeCompare(a.fecha)).filter((m) => m.cuentaId === cuentaId && m.fecha.startsWith(mes)).map((m) => ({
       id: m.id, tipo: m.tipo, monto: m.monto, fecha: m.fecha, cuentaId: m.cuentaId, contracuentaId: null,
       comercio: m.comercio, nota: m.nota, categoria: CATEGORIAS.find((c) => `s-${c[0]}` === m.categoriaId)?.[2] ?? null,
     })),
-  saldoAl: async (cuentaId) => (CUENTAS.find((c) => c.id === cuentaId)?.saldo ?? 0) - 400_000,
+  saldoAl: async (cuentaId) => CUENTAS.find((c) => c.id === cuentaId)?.saldo ?? 0,
   ejecutar: async () => {
     await pausa()
     return null

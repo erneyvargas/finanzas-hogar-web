@@ -888,6 +888,8 @@ button.nombre-de-cuenta span:last-child { overflow: hidden; text-overflow: ellip
 .movs-de-cuenta li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--regla); font-size: 14px; }
 .movs-de-cuenta .dia-de-mov { font-weight: 700; color: var(--grafito); text-align: center; }
 .movs-de-cuenta .que { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.movs-de-cuenta .cifras-de-mov { display: grid; justify-items: end; gap: 1px; }
+.movs-de-cuenta .saldo-tras { color: var(--grafito); font-size: 12px; }
 button.intercambio {
   align-self: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; margin: -6px 0;
   background: var(--papel); color: var(--grafito); border: 1px solid var(--borde); font-size: 16px;

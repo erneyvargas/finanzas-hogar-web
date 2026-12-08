@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { dinero, miles, nombreDelMes } from '../core/formato'
 import { diaDe } from '../tablero/calculo'
 import { EsqueletoDeMovimientosDeCuenta } from '../tablero/esqueletos'
@@ -217,7 +217,7 @@ function Detalle({
   alIr: (v: VistaDeCuenta) => void
   alAccion: (f: FuncionDeCuentas) => void
 }) {
-  const [movs, setMovs] = useState<{ clave: string; filas: MovimientoDeCuenta[] } | null>(null)
+  const [movs, setMovs] = useState<{ clave: string; filas: MovimientoDeCuenta[]; saldoFinal: number | null } | null>(null)
   const [fallo, setFallo] = useState(false)
   const [menu, setMenu] = useState(false)
   const [archivando, setArchivando] = useState(false)
@@ -225,18 +225,29 @@ function Detalle({
   useEffect(() => {
     let vivo = true
     setFallo(false)
-    fuente
-      .movimientos(c.id, mes)
-      .then((filas) => vivo && setMovs({ clave, filas }))
+    // The month-end balance lets each row say what was left after it; without it the list still shows.
+    const final = fuente.saldoAl && c.tipo !== 'liability' ? fuente.saldoAl(c.id, mes).catch(() => null) : Promise.resolve(null)
+    Promise.all([fuente.movimientos(c.id, mes), final])
+      .then(([filas, saldoFinal]) => vivo && setMovs({ clave, filas, saldoFinal }))
       .catch(() => vivo && setFallo(true))
     return () => {
       vivo = false
     }
-  }, [fuente, c.id, mes, clave])
+  }, [fuente, c.id, c.tipo, mes, clave])
   const a = accionesDe(c)
   const puedeSalir = origenesConSaldo(datos.cuentas).some((o) => o.id === c.id)
   const nombre = (id: string | null) => datos.cuentas.find((x) => x.id === id)?.nombre ?? 'otra cuenta'
   const filas = movs?.clave === clave ? movs.filas : null
+  // Newest first: the balance runs back from the month's end, as in the Excel.
+  const saldos = useMemo(() => {
+    if (!filas || movs?.saldoFinal == null) return null
+    let s = movs.saldoFinal
+    return filas.map((m) => {
+      const despues = s
+      s -= signoDe(m, c.id) * m.monto
+      return Math.round(despues * 100) / 100
+    })
+  }, [filas, movs?.saldoFinal, c.id])
   const esqueleto = useCargaVisible(!fallo && !filas)
   // The month's movements as an .xlsx, the balance running back from the month's end.
   const [exportando, setExportando] = useState(false)
@@ -342,15 +353,18 @@ function Detalle({
         {filas && !esqueleto && filas.length === 0 && <p className="nota">Sin movimientos este mes.</p>}
         {filas && !esqueleto && filas.length > 0 && (
           <ul className="movs-de-cuenta" aria-label={`Movimientos de ${nombreDelMes(mes)}`}>
-            {filas.map((m) => {
+            {filas.map((m, i) => {
               const signo = signoDe(m, c.id)
               return (
                 <li key={m.id}>
                   <span className="dia-de-mov num">{Number(diaDe(m.fecha).slice(8))}</span>
                   <span className="que">{textoDe(m, c.id, nombre)}</span>
-                  <span className={`num ${signo > 0 ? 'ingreso' : 'gasto'}`}>
-                    {signo > 0 ? '+' : '−'}
-                    {dinero(m.monto)}
+                  <span className="cifras-de-mov">
+                    <span className={`num ${signo > 0 ? 'ingreso' : 'gasto'}`}>
+                      {signo > 0 ? '+' : '−'}
+                      {dinero(m.monto)}
+                    </span>
+                    {saldos && <small className="saldo-tras num" title="Saldo después de este movimiento">Quedó {conSigno(saldos[i])}</small>}
                   </span>
                 </li>
               )
