@@ -133,7 +133,7 @@ export function fuenteDeMovimientosDeSupabase(
         // the app-written 4x1000 is not a text to suggest.
         sb
           .from('transactions')
-          .select('kind, merchant_name, note, category_id, occurred_at')
+          .select('kind, merchant_name, note, category_id, occurred_at, amount, account_id')
           .eq('household_id', hogarId)
           .is('deleted_at', null)
           .not('voided', 'is', true)
@@ -175,6 +175,8 @@ export function fuenteDeMovimientosDeSupabase(
           nota: u.note,
           categoriaId: u.category_id,
           fecha: u.occurred_at,
+          monto: Number(u.amount),
+          cuentaId: u.account_id,
         })),
         cuentas: cuentas.map((c) => ({
           id: c.id,

@@ -98,6 +98,11 @@ for (let atras = 5; atras >= 0; atras--) {
     MOVIMIENTOS.push({ ...m, id: `m${n++}`, rubroId: CATEGORIAS.find((c) => `s-${c[0]}` === m.categoriaId)![1] })
   mov({ tipo: 'income', monto: 7_200_000, fecha: `${mes}-01T14:00:00Z`, cuentaId: 'banco', categoriaId: 's-salario', comercio: 'Empresa S.A.S.', nota: null })
   if (ultimo >= 2) mov({ tipo: 'expense', monto: 1_800_000, fecha: `${mes}-02T14:00:00Z`, cuentaId: 'banco', categoriaId: 's-arriendo', comercio: 'Inmobiliaria', nota: 'Arriendo apto' })
+  // Habits, as a household has them: the same streaming every month, the same rides.
+  if (ultimo >= 5) mov({ tipo: 'expense', monto: 44_900, fecha: `${mes}-05T13:00:00Z`, cuentaId: 'visa', categoriaId: 's-streaming', comercio: 'Netflix', nota: null })
+  for (const dia of [3, 10, 17, 24].filter((d) => d <= ultimo)) {
+    mov({ tipo: 'expense', monto: 12_000, fecha: `${mes}-${dos(dia)}T12:30:00Z`, cuentaId: 'nequi', categoriaId: 's-taxi', comercio: 'Uber', nota: null })
+  }
   for (let i = 0; i < (atras === 0 ? Math.max(3, ultimo + 2) : 28); i++) {
     const [id, , , , comercios] = CATEGORIAS[Math.floor(azar() * 9)]
     if (id === 'arriendo') continue
@@ -158,7 +163,7 @@ const movimientosReal: FuenteDeMovimientos = {
     movimientos: MOVIMIENTOS.filter((m) => m.fecha.startsWith(mes)),
     cuentas: CUENTAS.map((c) => ({ id: c.id, nombre: c.nombre, tipo: c.tipo, viva: true, foto: null })),
     categorias: CATEGORIAS_DE_MOVIMIENTO,
-    historial: MOVIMIENTOS.slice(-80).map((m) => ({ tipo: m.tipo, comercio: m.comercio, nota: m.nota, categoriaId: m.categoriaId, fecha: m.fecha })),
+    historial: MOVIMIENTOS.slice(-80).map((m) => ({ tipo: m.tipo, comercio: m.comercio, nota: m.nota, categoriaId: m.categoriaId, fecha: m.fecha, monto: m.monto, cuentaId: m.cuentaId })),
   }),
   saldo: async (id) => CUENTAS.find((c) => c.id === id)?.saldo ?? null,
   buscar: async ({ texto, cuentaIds, categoriaIds }) => {

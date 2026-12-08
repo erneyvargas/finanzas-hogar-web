@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { historialDeTextos, sugerir, type TextoUsado } from './historial'
+import { habitos, montoHabitual } from './historial'
 
 const u = (comercio: string | null, nota: string | null, categoriaId: string | null, fecha: string): TextoUsado => ({
   comercio,
@@ -39,5 +40,40 @@ describe('suggestions from the household history', () => {
     expect(sugerir(h.comercios, '   ')).toEqual([])
     const muchos = historialDeTextos(Array.from({ length: 8 }, (_, i) => u(`Tienda ${i}`, null, null, '2026-10-01T00:00:00Z')))
     expect(sugerir(muchos.comercios, 'tien')).toHaveLength(5)
+  })
+})
+
+describe('habits and usual amounts', () => {
+  const u = (comercio: string, monto: number, fecha: string, cuentaId = 'nequi', categoriaId = 'taxi') => ({
+    tipo: 'expense' as const, comercio, nota: null, categoriaId, cuentaId, monto, fecha,
+  })
+  const usados = [
+    u('Uber', 12000, '2026-10-01'),
+    u('uber', 12000, '2026-10-05'),
+    u('Uber ', 15000, '2026-10-09'),
+    u('Netflix', 44900, '2026-09-01', 'tc', 'streaming'),
+    u('Netflix', 44900, '2026-10-01', 'tc', 'streaming'),
+    u('Netflix', 44900, '2026-11-01', 'tc', 'streaming'),
+    u('Netflix', 44900, '2026-11-02', 'tc', 'streaming'),
+    u('D1', 30000, '2026-10-02', 'efe', 'mercado'),
+    u('D1', 41000, '2026-10-12', 'efe', 'mercado'),
+    u('D1', 52000, '2026-10-22', 'efe', 'mercado'),
+    u('Carulla', 80000, '2026-10-22', 'efe', 'mercado'),
+  ]
+
+  it('groups merchant, category and account used 3 or more times, most used first; the latest spelling shows', () => {
+    expect(habitos(usados)).toEqual([
+      { comercio: 'Netflix', categoriaId: 'streaming', cuentaId: 'tc', monto: 44900, usos: 4 },
+      // A tie goes to the most recent.
+      { comercio: 'D1', categoriaId: 'mercado', cuentaId: 'efe', monto: null, usos: 3 },
+      { comercio: 'Uber', categoriaId: 'taxi', cuentaId: 'nequi', monto: 12000, usos: 3 },
+    ])
+  })
+
+  it('offers an amount only when it repeats', () => {
+    expect(montoHabitual(usados, 'NETFLIX')).toBe(44900)
+    expect(montoHabitual(usados, 'D1')).toBeNull()
+    expect(montoHabitual(usados, 'Carulla')).toBeNull()
+    expect(montoHabitual(usados, '')).toBeNull()
   })
 })

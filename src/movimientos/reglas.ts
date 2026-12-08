@@ -76,6 +76,9 @@ export interface TextoDelHistorial {
   nota: string | null
   categoriaId: string | null
   fecha: string
+  /** For the shortcuts and the usual amount; absent in older data. */
+  monto?: number
+  cuentaId?: string
 }
 
 export type FuncionDelServidor =

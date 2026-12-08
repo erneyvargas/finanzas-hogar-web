@@ -1687,3 +1687,11 @@ button.mas-detalles[aria-expanded='true'] .chevron { rotate: 90deg; }
 .pendientes li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .pendientes li .error { color: var(--alerta); font-size: 13px; flex-basis: 100%; }
 .pendiente-acciones { display: flex; gap: 8px; }
+
+/* Register panel: what this household registers again and again, one tap away. */
+.repetir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
+.repetir > span { font-size: 13px; margin-right: 2px; }
+.repetir button.chip { display: inline-flex; gap: 6px; align-items: center; }
+.repetir .num { font-size: 13px; }
+.monto-sugerido { margin: -4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; }
+.monto-sugerido button.enlace { font-size: 13px; }

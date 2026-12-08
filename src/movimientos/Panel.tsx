@@ -5,7 +5,7 @@ import { CampoConSugerencias } from './CampoConSugerencias'
 import { opcionesDeCategoria, tituloDe, usosPorCategoria } from './categorias'
 import { MESES } from '../core/formato'
 import { CampoDeFecha } from './CampoDeFecha'
-import { categoriasPorComercio, historialDeTextos, normalizarNombre, sugerir } from './historial'
+import { categoriasPorComercio, habitos, historialDeTextos, montoHabitual, normalizarNombre, sugerir, type Habito } from './historial'
 import type { FuenteDeFacturas } from '../facturas/fuente'
 import { problemaDelArchivo } from '../facturas/reglas'
 import type { FuenteDeMovimientos } from './fuente'
@@ -280,18 +280,44 @@ export function Panel({
     ? rutaDeCategoria(categoriaId, datos.categorias).texto.split(' › ').slice(-2).join(' › ')
     : null
 
-  // What this household already wrote for this kind, to suggest.
-  const historial = useMemo(
-    () => historialDeTextos((datos.historial ?? datos.movimientos).filter((m) => m.tipo === tipo)),
+  // What this household already registered of this kind: to suggest texts, a category, an amount.
+  const usadosDelTipo = useMemo(
+    () => (datos.historial ?? datos.movimientos).filter((m) => m.tipo === tipo),
     [datos.historial, datos.movimientos, tipo],
   )
+  const historial = useMemo(() => historialDeTextos(usadosDelTipo), [usadosDelTipo])
 
   // «Carulla» was always Mercado: typing or picking it marks the category,
   // unless the person chose one already.
-  const categoriaDelComercio = useMemo(
-    () => categoriasPorComercio((datos.historial ?? datos.movimientos).filter((m) => m.tipo === tipo)),
-    [datos.historial, datos.movimientos, tipo],
+  const categoriaDelComercio = useMemo(() => categoriasPorComercio(usadosDelTipo), [usadosDelTipo])
+
+  // «Uber · $12.000 from Nequi» registered again and again: one tap fills it,
+  // on a panel opened empty and still untouched.
+  const abiertoVacio = !desde && !montoInicial && !categoriaInicial && !comercioInicial && !cuentaInicial && !busquedaInicial
+  const atajos = useMemo(
+    () =>
+      abiertoVacio
+        ? habitos(usadosDelTipo)
+            .filter((h) => opciones.some((o) => o.id === h.categoriaId) && ofrecidas.some((c) => c.id === h.cuentaId))
+            .slice(0, 3)
+        : [],
+    [abiertoVacio, usadosDelTipo, opciones, ofrecidas],
   )
+  const verAtajos = atajos.length > 0 && !montoTexto && !categoriaId && !comercio.trim()
+  function repetir(h: Habito) {
+    setMontoTexto(h.monto ? miles(h.monto) : '')
+    setCategoriaId(h.categoriaId)
+    setCategoriaPuesta(null)
+    setCuentaId(h.cuentaId)
+    setOtra(false)
+    setComercio(h.comercio)
+    // The amount next: to type it, or to check it.
+    requestAnimationFrame(() => raiz.current?.querySelector<HTMLInputElement>('#p-valor')?.focus())
+  }
+
+  // With the merchant and no amount yet: the one it always had, offered.
+  const montoSugerido =
+    !corrigiendo && comercio.trim() && !(leerMonto(montoTexto) > 0) ? montoHabitual(usadosDelTipo, comercio) : null
   function cambiarComercio(texto: string) {
     setComercio(texto)
     if (categoriaId && categoriaId !== categoriaPuesta) return
@@ -544,6 +570,28 @@ export function Panel({
           </div>
         </div>
 
+        {verAtajos && (
+          <div className="repetir" role="group" aria-label="Repetir">
+            <span className="apagado">Repetir</span>
+            {atajos.map((h) => {
+              const o = opciones.find((x) => x.id === h.categoriaId)
+              const c = datos.cuentas.find((x) => x.id === h.cuentaId)
+              return (
+                <button
+                  key={`${h.comercio}|${h.categoriaId}|${h.cuentaId}`}
+                  type="button"
+                  className="chip"
+                  title={`${o ? tituloDe(o) : ''} · ${tipo === 'expense' ? 'sale de' : 'entra a'} ${c?.nombre ?? ''}`}
+                  onClick={() => repetir(h)}
+                >
+                  {h.comercio}
+                  {h.monto !== null && <span className="num apagado">{dinero(h.monto)}</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
         <CampoDeCategoria
           tipo={tipo}
           opciones={opciones}
@@ -634,7 +682,17 @@ export function Panel({
             </div>
           </div>
 
-          {puesta && (
+          {montoSugerido !== null && (
+          <p className="monto-sugerido">
+            <span className="apagado">
+              Casi siempre {dinero(montoSugerido)} en {comercio.trim()}
+            </span>
+            <button type="button" className="enlace" onClick={() => setMontoTexto(miles(montoSugerido))}>
+              Usar {dinero(montoSugerido)}
+            </button>
+          </p>
+        )}
+        {puesta && (
             <p className="apagado categoria-puesta" role="status">
               Categoría {tituloDe(puesta)}, como las veces anteriores en {comercio.trim()}.
             </p>

@@ -839,6 +839,43 @@ describe('registering without network', () => {
   })
 })
 
+describe('registering again what is registered often', () => {
+  const uber = (id: string, dia: string) => ({
+    id, tipo: 'expense' as const, monto: 12580, fecha: `2026-10-${dia}T15:00:00Z`, cuentaId: 'nequi', categoriaId: 'aseo', rubroId: 'hogar', comercio: 'Uber', nota: null,
+  })
+  const conHabitos: DatosDeMovimientos = { ...datos, movimientos: [...datos.movimientos, uber('u1', '02'), uber('u2', '09'), uber('u3', '16')] }
+
+  it('Repetir fills amount, category, account and merchant in one tap', async () => {
+    const m = movimientos(undefined, conHabitos)
+    montar(m)
+    await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
+    const p = panel()
+    const repetir = within(p).getByRole('group', { name: 'Repetir' })
+    await userEvent.click(within(repetir).getByRole('button', { name: /Uber/ }))
+
+    expect(within(p).queryByRole('group', { name: 'Repetir' })).toBeNull()
+    expect(within(p).getByLabelText('Valor')).toHaveValue('12.580')
+    expect(within(p).getByRole('group', { name: 'Sale de' })).toHaveTextContent('Nequi')
+    await userEvent.click(guardar(p))
+    expect(m.ejecutar).toHaveBeenCalledWith(
+      'registrar_movimiento',
+      expect.objectContaining({ p_amount: 12580, p_category_id: 'aseo', p_account_id: 'nequi', p_merchant_name: 'Uber' }),
+    )
+  })
+
+  it('with a merchant and no amount, offers the amount it always had', async () => {
+    montar(movimientos(undefined, conHabitos))
+    await userEvent.click(await screen.findByRole('button', { name: '+ Registrar' }))
+    const p = panel()
+    await abrirDetalles(p)
+    await userEvent.type(within(p).getByLabelText('Comercio'), 'uber')
+    expect(within(p).getByText('Casi siempre $12.580 en uber')).toBeInTheDocument()
+    await userEvent.click(within(p).getByRole('button', { name: 'Usar $12.580' }))
+    expect(within(p).getByLabelText('Valor')).toHaveValue('12.580')
+    expect(within(p).queryByText(/Casi siempre/)).toBeNull()
+  })
+})
+
 describe('not losing what was typed', () => {
   it('Escape or ✕ with a value written ask first; Seguir editando keeps it all', async () => {
     montar(movimientos())
