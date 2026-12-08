@@ -76,9 +76,19 @@ export function Ajustes({
     e.preventDefault()
     if (!guardarNombre) return
     setEstadoNombre({ guardando: true })
-    const error = await guardarNombre(nombre)
+    let error: string | null
+    try {
+      error = await guardarNombre(nombre)
+    } catch {
+      error = 'No se pudo guardar el nombre.'
+    }
     setEstadoNombre(error ? { error } : { listo: true })
   }
+  // Saved: the field shows the name the account now has (Google's, if it was cleared).
+  const nombreDeLaCuenta = usuario?.nombre ?? ''
+  useEffect(() => {
+    if (estadoNombre.listo) setNombre(nombreDeLaCuenta)
+  }, [estadoNombre.listo, nombreDeLaCuenta])
 
   const nombreCambio = nombre.trim() !== (usuario?.nombre ?? '')
   const foto = fotoPropia ?? usuario?.foto ?? null

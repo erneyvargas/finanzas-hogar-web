@@ -57,14 +57,16 @@ export async function firmarFotos(sb: SupabaseClient, rutas: string[]): Promise<
   const enlaces = new Map<string, string>()
   if (rutas.length === 0) return enlaces
   try {
-    const { data } = await sb.storage.from(BUCKET_DE_FOTOS).createSignedUrls(rutas, 60 * 60 * 12)
-    for (const f of data ?? []) if (f.path && f.signedUrl && !f.error) enlaces.set(f.path, f.signedUrl)
+    // supabase-js reports a failed fetch in `error`, without throwing.
+    const { data, error } = await sb.storage.from(BUCKET_DE_FOTOS).createSignedUrls(rutas, 60 * 60 * 12)
+    if (error || !data) throw error ?? new Error('Sin enlaces')
+    for (const f of data) if (f.path && f.signedUrl && !f.error) enlaces.set(f.path, f.signedUrl)
     recordarEnlaces(enlaces)
   } catch {
     // No network: the last links signed. Expired or not, the service worker
     // answers them from its cache, which keys a photo by its path alone.
     const viejos = enlacesRecordados()
-    for (const r of rutas) if (viejos[r]) enlaces.set(r, viejos[r])
+    for (const r of rutas) if (viejos[r] && !enlaces.has(r)) enlaces.set(r, viejos[r])
   }
   return enlaces
 }

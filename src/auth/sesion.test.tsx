@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
@@ -172,5 +172,32 @@ describe('Ajustes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salir de la cuenta' }))
     expect(cliente.signOut).toHaveBeenCalled()
     await waitFor(() => expect(localStorage.getItem('fotos-firmadas')).toBeNull())
+  })
+
+  it('a session that ends by itself (another tab, an expired token) also forgets the cached photos', async () => {
+    localStorage.setItem('fotos-firmadas', '{"a.jpg":"https://x/a.jpg"}')
+    let avisar: ((evento: string, sesion: unknown) => void) | null = null
+    const cliente = conPerfil()
+    cliente.onAuthStateChange = vi.fn((cb) => {
+      avisar = cb
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    render(<App cliente={cliente} fuente={sinDatos} />)
+    await screen.findByRole('button', { name: 'Ajustes' })
+    act(() => avisar!('SIGNED_OUT', null))
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    await waitFor(() => expect(localStorage.getItem('fotos-firmadas')).toBeNull())
+  })
+
+  it('closed after opening it from the ⋯ menu, the focus goes back to the ⋯', async () => {
+    render(<App cliente={conPerfil()} fuente={sinDatos} />)
+    const mas = await screen.findByRole('button', { name: 'Más opciones' })
+    await userEvent.click(mas)
+    const menu = mas.parentElement!.querySelector('.menu-de-la-barra-lista') as HTMLElement
+    await userEvent.click(within(menu).getByRole('button', { name: 'Ajustes' }))
+    expect(screen.getByRole('dialog', { name: 'Ajustes' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Más opciones' })).toHaveFocus()
   })
 })

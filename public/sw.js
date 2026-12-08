@@ -5,7 +5,7 @@
 const CACHE = 'finanzas-v1'
 // Kept apart so signing out can empty it (src/core/fotosEnCache.ts).
 const FOTOS = 'finanzas-fotos-v1'
-const MAXIMO_DE_FOTOS = 400
+const MAXIMO_DE_FOTOS = 200
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icono.svg'])))
@@ -39,20 +39,31 @@ async function guardarFoto(clave, respuesta) {
   for (const k of claves.slice(0, Math.max(0, claves.length - MAXIMO_DE_FOTOS))) await c.delete(k)
 }
 
+/**
+ * The picture asked with CORS (Supabase Storage and Google send it): a
+ * readable answer, so the cache counts its real size. An opaque one would
+ * weigh megabytes of quota each; where CORS fails, the page's own request
+ * goes as it came and nothing is kept.
+ */
+function pedirFoto(req) {
+  return fetch(req.url, { mode: 'cors', credentials: 'omit' }).catch(() => fetch(req))
+}
+
 /** From the cache at once, and refreshed behind it, so a changed photo shows on the next visit. */
 function fotoDesdeCache(e, clave) {
-  const red = fetch(e.request).then((r) => {
-    if (r.ok || r.type === 'opaque') e.waitUntil(guardarFoto(clave, r.clone()))
-    return r
-  })
+  const red = pedirFoto(e.request)
+  // The refresh belongs to the event from the start: once the cached copy
+  // answers, a later waitUntil would be too late and the update lost.
+  e.waitUntil(
+    red
+      .then((r) => (r.ok && r.type !== 'opaque' ? guardarFoto(clave, r.clone()) : undefined))
+      .catch(() => {}),
+  )
   e.respondWith(
-    caches.open(FOTOS).then((c) => c.match(clave)).then((hit) => {
-      if (hit) {
-        red.catch(() => {})
-        return hit
-      }
-      return red
-    }),
+    caches
+      .open(FOTOS)
+      .then((c) => c.match(clave))
+      .then((hit) => hit ?? red),
   )
 }
 

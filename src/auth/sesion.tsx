@@ -29,7 +29,7 @@ export interface ClienteDeAuth {
   }): Promise<{ error: { message: string } | null }>
   signOut(): Promise<{ error: unknown }>
   /** Writes the account's own metadata (the name). Optional: without it, the name cannot be changed. */
-  updateUser?(atributos: { data: Record<string, unknown> }): Promise<{ error: { message: string } | null }>
+  updateUser?(atributos: { data: Record<string, unknown> }): Promise<{ data?: { user?: unknown } | null; error: { message: string } | null }>
 }
 
 interface EstadoDeSesion {
@@ -81,7 +81,11 @@ export function ProveedorDeSesion({
     cliente.getSession().then(({ data }) => {
       if (vivo) setUsuario(usuarioDe(data.session))
     })
-    const { data } = cliente.onAuthStateChange((_, sesion) => setUsuario(usuarioDe(sesion)))
+    const { data } = cliente.onAuthStateChange((evento, sesion) => {
+      setUsuario(usuarioDe(sesion))
+      // Signed out here, in another tab or by an expired token: the household's pictures go too.
+      if (evento === 'SIGNED_OUT') void olvidarFotosEnCache()
+    })
     return () => {
       vivo = false
       data.subscription.unsubscribe()
@@ -108,16 +112,21 @@ export function ProveedorDeSesion({
       return error ? mensajeDeEntrada(error.message) : null
     },
     async salir() {
-      await cliente.signOut()
-      await olvidarFotosEnCache()
+      try {
+        await cliente.signOut()
+      } finally {
+        await olvidarFotosEnCache()
+      }
     },
     guardarNombre: cliente.updateUser
       ? async (nombre) => {
           const limpio = nombre.trim()
-          const { error } = await cliente.updateUser!({ data: { nombre: limpio } })
+          const { data, error } = await cliente.updateUser!({ data: { nombre: limpio } })
           if (error) return /fetch|network/i.test(error.message) ? 'No hay conexión con el servidor. Revisa tu internet.' : 'No se pudo guardar el nombre.'
-          // The auth event brings it too; this shows it at once, also where no event comes.
-          setUsuario((u) => (u ? { ...u, nombre: limpio || null } : u))
+          // The auth event brings it too; this shows it at once, also where no event comes,
+          // read the same way (a cleared name falls back to Google's).
+          const nuevo = data?.user ? usuarioDe({ user: data.user }) : null
+          setUsuario((u) => (u ? (nuevo ?? { ...u, nombre: limpio || null }) : u))
           return null
         }
       : undefined,

@@ -84,7 +84,9 @@ export function Tablero({
   }
   const cerrarAjustes = useCallback(() => {
     setEnAjustes(false)
-    abridor.current?.focus()
+    // Opened from the phone's menu, its item is gone with the menu: the ⋯ takes the focus.
+    const volver = abridor.current?.isConnected ? abridor.current : document.querySelector<HTMLElement>('button.mas-opciones')
+    volver?.focus()
   }, [])
   const hoy = mesDe(new Date().toISOString())
   /** Today in Bogotá; a string, so the effect below reruns only when the day changes. */
@@ -342,7 +344,8 @@ export function Tablero({
     if (guardado) setRecarga((n) => n + 1)
     if (guardado && idNuevo && porCumplir) void cumplir(porCumplir)
     setPorCumplir(null)
-    if (guardado && aviso) setAnadido({ id: idNuevo, texto: aviso })
+    // A rule's payment also moved the rule on: undoing only the movement would skip the bill.
+    if (guardado && aviso) setAnadido({ id: porCumplir ? undefined : idNuevo, texto: aviso })
     setInicio(null)
   }
   /** Deletes from the row menu; a rejection goes back to the menu to show. */
