@@ -83,6 +83,16 @@ describe('signing in', () => {
     expect(cliente.signOut).toHaveBeenCalled()
   })
 
+  it('Mostrar shows the password as typed, and Ocultar hides it again', async () => {
+    render(<App cliente={clienteFalso()} fuente={sinDatos} />)
+    const clave = await screen.findByLabelText('Contraseña')
+    expect(clave).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }))
+    expect(clave).toHaveAttribute('type', 'text')
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar contraseña' }))
+    expect(clave).toHaveAttribute('type', 'password')
+  })
+
   it('signs in with Google and comes back to the web', async () => {
     const cliente = clienteFalso()
     render(<App cliente={cliente} fuente={sinDatos} />)
