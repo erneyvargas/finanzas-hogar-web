@@ -58,6 +58,8 @@ function aplicar(m: FilaDeMovimiento, { funcion, params }: Llamada): FilaDeMovim
       return { ...m, fecha: params.p_occurred_at as string }
     case 'cambiar_nota':
       return { ...m, nota: params.p_note as string | null }
+    case 'cambiar_comercio':
+      return { ...m, comercio: params.p_merchant_name as string | null }
     default:
       return m
   }
@@ -502,7 +504,7 @@ export function Panel({
   async function corregir() {
     const monto = validar()
     if (monto === null || !base) return
-    const llamadas = cambiosDe(base, { monto, categoriaId, cuentaId, dia, nota })
+    const llamadas = cambiosDe(base, { monto, categoriaId, cuentaId, dia, nota, comercio })
     if (llamadas.length === 0) return alCerrar(huboCambios)
     setGuardando(true)
     setError(null)
@@ -702,8 +704,6 @@ export function Panel({
                 alCambiar={cambiarComercio}
                 sugerencias={sugerir(historial.comercios, comercio, categoriaId)}
                 nombreDeLista="Sugerencias de comercio"
-                disabled={corrigiendo}
-                ayuda={corrigiendo ? 'El comercio no se corrige desde aquí' : undefined}
               />
             </div>
           </div>

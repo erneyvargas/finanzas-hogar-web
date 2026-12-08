@@ -96,6 +96,20 @@ describe('changes of a correction', () => {
       { funcion: 'cambiar_fecha', params: { p_id: 'm1', p_occurred_at: '2026-10-20T15:00:00-05:00' } },
     ])
   })
+
+  it('the merchant, when part of the correction, compares and goes as the server keeps it', () => {
+    // Without a merchant: blank stays as it is, a name is trimmed and its spaces collapsed.
+    const sinComercio = fila({ comercio: null })
+    expect(cambiosDe(sinComercio, { ...igual, comercio: '   ' })).toEqual([])
+    expect(cambiosDe(sinComercio, { ...igual, comercio: ' Koaj   Centro ' })).toEqual([
+      { funcion: 'cambiar_comercio', params: { p_id: 'm1', p_merchant_name: 'Koaj Centro' } },
+    ])
+    const conComercio = fila({ comercio: 'Koaj Centro' })
+    expect(cambiosDe(conComercio, { ...igual, comercio: 'Koaj  Centro' })).toEqual([])
+    expect(cambiosDe(conComercio, { ...igual, comercio: '' })).toEqual([
+      { funcion: 'cambiar_comercio', params: { p_id: 'm1', p_merchant_name: null } },
+    ])
+  })
 })
 
 describe('server errors', () => {

@@ -7,7 +7,7 @@ import { Tablero } from '../tablero/Tablero'
 import type { FuenteDelTablero } from '../tablero/fuente'
 import type { FuenteDeFacturas } from '../facturas/fuente'
 import type { FuenteDeMovimientos } from './fuente'
-import { ErrorDelServidor, MENSAJE_GENERICO, type DatosDeMovimientos } from './reglas'
+import { ErrorDelServidor, MENSAJE_GENERICO, traducirError, type DatosDeMovimientos } from './reglas'
 
 const auth: ClienteDeAuth = {
   getSession: async () => ({ data: { session: { user: { email: 'erney@example.com' } } } }),
@@ -1247,14 +1247,29 @@ describe('correcting a movement', () => {
     expect(within(p).getByLabelText('Comercio')).toHaveValue('Aguacate')
   })
 
-  it('the disabled merchant field says why in a tooltip over it', async () => {
-    const p = await abrirAguacate(movimientos())
+  it('the merchant can be corrected too: only cambiar_comercio is called, trimmed', async () => {
+    const m = movimientos()
+    const p = await abrirAguacate(m)
     const comercio = within(p).getByLabelText('Comercio')
-    expect(comercio).toBeDisabled()
-    expect(comercio).not.toHaveAttribute('title')
+    expect(comercio).toBeEnabled()
+    await userEvent.clear(comercio)
+    await userEvent.type(comercio, '  Aguacates   del Sur ')
+    await userEvent.click(within(p).getByRole('button', { name: 'Guardar cambios' }))
 
-    await userEvent.hover(comercio.closest('.con-sugerencias')!)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('El comercio no se corrige desde aquí')
+    expect(m.ejecutar).toHaveBeenCalledTimes(1)
+    expect(m.ejecutar).toHaveBeenCalledWith('cambiar_comercio', { p_id: 'm1', p_merchant_name: 'Aguacates del Sur' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('a server without cambiar_comercio yet says the database needs its migration', async () => {
+    const m = movimientos(async () => {
+      throw traducirError({ code: 'PGRST202', message: 'Could not find the function public.cambiar_comercio' })
+    })
+    const p = await abrirAguacate(m)
+    await userEvent.clear(within(p).getByLabelText('Comercio'))
+    await userEvent.type(within(p).getByLabelText('Comercio'), 'Otro')
+    await userEvent.click(within(p).getByRole('button', { name: 'Guardar cambios' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent('falta aplicar la última migración')
   })
 
   it('saving calls only the functions of the fields that changed', async () => {

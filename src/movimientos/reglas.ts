@@ -88,6 +88,8 @@ export type FuncionDelServidor =
   | 'cambiar_fecha'
   | 'cambiar_monto'
   | 'cambiar_nota'
+  /** Migration 0054 of the phone app's repository. */
+  | 'cambiar_comercio'
   | 'borrar_movimiento'
 
 export interface Llamada {
@@ -156,6 +158,8 @@ export interface Edicion {
   cuentaId: string
   dia: string
   nota: string
+  /** Absent: the merchant is not part of this correction. */
+  comercio?: string
 }
 
 /** The functions a correction has to call, one per changed field. */
@@ -180,6 +184,11 @@ export function cambiosDe(original: FilaDeMovimiento, editado: Edicion): Llamada
   const nota = editado.nota.trim()
   if (nota !== (original.nota ?? '').trim()) {
     llamadas.push({ funcion: 'cambiar_nota', params: { p_id, p_note: nota || null } })
+  }
+  // As the server keeps it: trimmed, inner spaces collapsed, blank is none.
+  const limpio = (t: string | null | undefined) => (t ?? '').trim().replace(/\s+/g, ' ')
+  if (editado.comercio !== undefined && limpio(editado.comercio) !== limpio(original.comercio)) {
+    llamadas.push({ funcion: 'cambiar_comercio', params: { p_id, p_merchant_name: limpio(editado.comercio) || null } })
   }
   return llamadas
 }
@@ -219,6 +228,12 @@ export function traducirError(e: {
   // A duplicate key on a register means a save with this same id already
   // landed (the answer was lost on the way back): the panel takes it as saved.
   if (e.code === '23505') return new ErrorDelServidor(MENSAJE_GENERICO, 'ya_existe')
+  if (e.code === 'PGRST202') {
+    return new ErrorDelServidor(
+      'El servidor todavía no tiene esta corrección: falta aplicar la última migración de la base de datos.',
+      'sin_funcion',
+    )
+  }
   // No network (supabase-js reports the failed fetch in `message`): nothing is known of the save.
   if (!e.code && /failed to fetch|networkerror|load failed|network request failed/i.test(e.message ?? '')) {
     return new ErrorDelServidor('No hay conexión con el servidor. Revisa tu internet.', 'sin_red')
