@@ -175,11 +175,11 @@ describe('the Por rubro card', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const registro = vi.mocked(m.ejecutar).mock.calls.find(([f]) => f === 'registrar_movimiento')!
     expect(registro[1]).toMatchObject({ p_category_id: 'taxi', p_amount: 8000 })
-    const aviso = await screen.findByRole('status', { name: 'Gasto añadido' })
+    const aviso = await screen.findByRole('status', { name: 'Movimiento guardado' })
 
     await userEvent.click(within(aviso).getByRole('button', { name: 'Deshacer' }))
     expect(m.ejecutar).toHaveBeenLastCalledWith('borrar_movimiento', { p_id: registro[1].p_id })
-    await waitFor(() => expect(screen.queryByRole('status', { name: 'Gasto añadido' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Movimiento guardado' })).toBeNull())
   })
 
   it('a rubro with a single subcategory comes already chosen', async () => {

@@ -106,7 +106,8 @@ export function Tablero({
     comercio?: string
   } | null>(null)
   /** The expense just added from the card, while its Deshacer shows. */
-  const [anadido, setAnadido] = useState<{ id: string; error?: string } | null>(null)
+  // The confirmation after a save: its words, and the new movement's id when it can be undone.
+  const [anadido, setAnadido] = useState<{ id?: string; texto: string; error?: string } | null>(null)
   /** The receipt dialog's opening count while it is open; `null` when closed. */
   const [factura, setFactura] = useState<number | null>(null)
   /** The movement whose receipt is being seen (Ver factura). */
@@ -322,12 +323,12 @@ export function Tablero({
     setFactura(null)
     if (guardado) setRecarga((n) => n + 1)
   }
-  const cerrar = (guardado: boolean, idNuevo?: string) => {
+  const cerrar = (guardado: boolean, idNuevo?: string, aviso?: string) => {
     setEnPanel(undefined)
     if (guardado) setRecarga((n) => n + 1)
     if (guardado && idNuevo && porCumplir) void cumplir(porCumplir)
     setPorCumplir(null)
-    if (inicio && idNuevo) setAnadido({ id: idNuevo })
+    if (guardado && aviso) setAnadido({ id: idNuevo, texto: aviso })
     setInicio(null)
   }
   /** Deletes from the row menu; a rejection goes back to the menu to show. */
@@ -343,13 +344,13 @@ export function Tablero({
       setAnadido(null)
       setRecarga((n) => n + 1)
     } catch (e) {
-      setAnadido({ id, error: e instanceof Error ? e.message : 'No se pudo deshacer.' })
+      setAnadido({ id, texto: '', error: e instanceof Error ? e.message : 'No se pudo deshacer.' })
     }
   }
   // The undo offer goes away on its own after a while.
   useEffect(() => {
     if (!anadido || anadido.error) return
-    const t = setTimeout(() => setAnadido(null), 8000)
+    const t = setTimeout(() => setAnadido(null), anadido.id ? 8000 : 4000)
     return () => clearTimeout(t)
   }, [anadido])
   useEffect(() => {
@@ -803,11 +804,22 @@ export function Tablero({
       )}
 
       {anadido && (
-        <div role="status" aria-label="Gasto añadido" className="aviso-flotante">
-          <span>{anadido.error ?? 'Gasto añadido'}</span>
-          <button type="button" className="secundario" onClick={() => void deshacer(anadido.id)}>
-            {anadido.error ? 'Reintentar' : 'Deshacer'}
-          </button>
+        <div role="status" aria-label="Movimiento guardado" className="aviso-flotante aviso-guardado">
+          {!anadido.error && (
+            <svg className="visto" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+          <span>{anadido.error ?? anadido.texto}</span>
+          {anadido.id ? (
+            <button type="button" className="secundario" onClick={() => void deshacer(anadido.id!)}>
+              {anadido.error ? 'Reintentar' : 'Deshacer'}
+            </button>
+          ) : (
+            <button type="button" className="secundario" aria-label="Cerrar aviso" onClick={() => setAnadido(null)}>
+              ✕
+            </button>
+          )}
         </div>
       )}
     </div>

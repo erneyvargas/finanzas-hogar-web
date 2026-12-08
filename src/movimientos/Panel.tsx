@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { dinero, miles } from '../core/formato'
 import { diaDe, idDelRubroDeAjuste } from '../tablero/calculo'
 import { CampoConSugerencias } from './CampoConSugerencias'
-import { opcionesDeCategoria, usosPorCategoria } from './categorias'
+import { opcionesDeCategoria, tituloDe, usosPorCategoria } from './categorias'
 import { CampoDeFecha } from './CampoDeFecha'
 import { historialDeTextos, sugerir } from './historial'
 import type { FuenteDeFacturas } from '../facturas/fuente'
@@ -99,7 +99,8 @@ export function Panel({
   facturas?: Pick<FuenteDeFacturas, 'subir' | 'vincular'>
   ahora: () => Date
   /** Whether something was saved; a registration also gives the new id. */
-  alCerrar: (guardado: boolean, idNuevo?: string) => void
+  /** [aviso]: what was saved, in words, for the confirmation shown once the panel is gone. */
+  alCerrar: (guardado: boolean, idNuevo?: string, aviso?: string) => void
   /** Offers Duplicar while correcting; gets the movement as it now stands. */
   alDuplicar?: (m: FilaDeMovimiento) => void
 }) {
@@ -265,6 +266,13 @@ export function Panel({
     return monto
   }
 
+  /** «Gasto guardado: $15.000 en Mercado», the confirmation's words. */
+  function avisoDe(monto: number, accion: string) {
+    const o = opciones.find((x) => x.id === categoriaId)
+    const que = tipo === 'expense' ? 'Gasto' : 'Ingreso'
+    return `${que} ${accion}: ${dinero(monto)}${o ? ` en ${tituloDe(o)}` : ''}`
+  }
+
   async function registrar(guardarIgual: boolean) {
     const monto = validar()
     if (monto === null) return
@@ -323,7 +331,7 @@ export function Panel({
         return
       }
     }
-    alCerrar(true, nuevoId)
+    alCerrar(true, nuevoId, avisoDe(monto, 'guardado'))
   }
 
   async function corregir() {
@@ -339,7 +347,7 @@ export function Panel({
         await fuente.ejecutar(l.funcion, l.params)
         hecho = aplicar(hecho, l)
       }
-      alCerrar(true)
+      alCerrar(true, undefined, avisoDe(monto, 'corregido'))
     } catch (e) {
       // What the server already took stays; a retry sends only the rest.
       if (hecho !== base) {

@@ -751,7 +751,8 @@ button.pc-cat[aria-pressed='true'] { border-color: var(--c); transform: translat
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30;
   display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 14px;
   background: var(--tinta); color: var(--papel); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
-  animation: pc-entra 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Its own rise, on `translate`: pc-entra's `transform` would undo the centering. */
+  animation: aviso-sube 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .aviso-flotante button.secundario { color: var(--papel); border-color: color-mix(in srgb, var(--papel) 40%, transparent); padding: 8px 14px; }
 @media (max-width: 900px) {
@@ -1571,3 +1572,15 @@ svg text.total-de-barra { fill: var(--tinta); font-size: 11px; }
 
 /* Under a shortcut whose name repeats, whose it is. */
 .atajo-rubro { display: block; margin-top: -2px; font-size: 12px; line-height: 1.2; color: var(--grafito); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* The confirmation after a save: a green tick, the amount and where it went.
+   On the phone it rises above the tabs and the «+», never over them. */
+.aviso-guardado .visto { flex: none; color: var(--marca); margin-left: -4px; }
+.aviso-guardado > span { min-width: 0; }
+@media (max-width: 640px) {
+  .aviso-flotante {
+    left: 12px; right: 12px; transform: none; width: auto;
+    bottom: calc(56px + 16px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@keyframes aviso-sube { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
