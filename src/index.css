@@ -200,11 +200,8 @@ fieldset.campo { border: 0; margin: 0; padding: 0; }
 .panel .monto input {
   font: inherit; color: inherit; border: 0; padding: 0; min-width: 1.2ch; max-width: 100%; text-align: left; background: transparent; outline: none;
 }
-/* A faint dashed line says the amount is a field; focused, it turns solid. */
-.panel .monto input { border-bottom: 2px dashed color-mix(in srgb, currentColor 35%, transparent); }
-.panel .monto input:focus { border-bottom: 2px solid currentColor; }
-/* Other panel fields are rounded; here the underline must stay straight. */
-.panel .monto input { border-radius: 0; box-shadow: none; }
+/* No line under the amount (the user asked): the big number and its blinking caret say it is the field. */
+.panel .monto input, .panel .monto input:focus { border: 0; border-radius: 0; box-shadow: none; }
 .alternar { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--fondo); }
 .alternar button { flex: 1; background: transparent; color: var(--grafito); border: 0; border-radius: 999px; padding: 8px; font-weight: 600; }
 .alternar button[aria-pressed='true'] { color: #fff; font-weight: 700; }
