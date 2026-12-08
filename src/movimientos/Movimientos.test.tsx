@@ -452,6 +452,20 @@ describe('the filter panel', () => {
     expect(comercios(despues)).toEqual(['Frisby'])
   })
 
+  it('on a phone the filters start folded behind a button that counts the active ones', async () => {
+    const lista = await abrir()
+    const boton = within(lista).getByRole('button', { name: 'Filtrar por día y rubro' })
+    expect(boton).toHaveAttribute('aria-expanded', 'false')
+    expect(lista.querySelector('.lista-con-filtros')).not.toHaveClass('filtros-abiertos')
+
+    await userEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-expanded', 'true')
+    expect(lista.querySelector('.lista-con-filtros')).toHaveClass('filtros-abiertos')
+
+    await userEvent.click(within(lista).getByRole('checkbox', { name: 'Hogar' }))
+    expect(within(lista).getByRole('button', { name: /Ocultar filtros\s*1/ })).toBeInTheDocument()
+  })
+
   it('shows each active filter as a chip above the list, and Limpiar todo clears them all', async () => {
     const lista = await abrir()
 

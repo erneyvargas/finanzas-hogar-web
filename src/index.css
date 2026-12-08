@@ -456,8 +456,16 @@ button.casilla[aria-checked='true'] .caja, button.casilla[aria-checked='mixed'] 
 .casilla-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .casilla-total { margin-left: auto; font-size: 13px; }
 button.enlace { padding: 0; background: transparent; color: var(--marca); font-size: 14px; text-decoration: underline; }
+button.abrir-filtros { display: none; }
 @media (max-width: 900px) {
-  .lista-con-filtros { grid-template-columns: 1fr; }
+  .lista-con-filtros { grid-template-columns: 1fr; gap: 12px; }
+  button.abrir-filtros {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px;
+    background: var(--papel); color: var(--tinta); border: 1px solid var(--borde); border-radius: 10px; font-weight: 600;
+  }
+  button.abrir-filtros > span:last-child { margin-left: auto; }
+  button.abrir-filtros .insignia { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--marca); color: #fff; font-size: 12px; text-align: center; }
+  .lista-con-filtros:not(.filtros-abiertos) .filtros-del-mes { display: none; }
   .filtros-del-mes { position: static; padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--regla); }
   .calendario { max-width: 340px; }
 }

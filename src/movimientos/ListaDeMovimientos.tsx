@@ -117,6 +117,8 @@ export function ListaDeMovimientos({
   const [seleccion, setSeleccion] = useState<Set<string>>(() => new Set(guardado?.seleccion ?? []))
   const [rango, setRango] = useState<Rango | null>(guardado?.mes === mes ? (guardado.rango ?? null) : null)
   const [recientesPrimero, setRecientesPrimero] = useState(guardado?.recientesPrimero ?? true)
+  // Phone: the calendar and the rubros start folded, so the list shows first (CSS hides the button on wide screens).
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   useEffect(() => {
     guardarEnLaPestana(CLAVE_DE_FILTROS, {
       mes,
@@ -222,7 +224,19 @@ export function ListaDeMovimientos({
       {lineas.length === 0 ? (
         <p className="nota">Sin movimientos este mes.</p>
       ) : (
-        <div className="lista-con-filtros">
+        <div className={`lista-con-filtros${filtrosAbiertos ? ' filtros-abiertos' : ''}`}>
+          <button
+            type="button"
+            className="abrir-filtros"
+            aria-expanded={filtrosAbiertos}
+            onClick={() => setFiltrosAbiertos(!filtrosAbiertos)}
+          >
+            <span>{filtrosAbiertos ? 'Ocultar filtros' : 'Filtrar por día y rubro'}</span>
+            {(rango ? 1 : 0) + activos.length > 0 && (
+              <span className="insignia">{(rango ? 1 : 0) + activos.length}</span>
+            )}
+            <span aria-hidden="true">{filtrosAbiertos ? '▴' : '▾'}</span>
+          </button>
           <FiltrosDelMes
             mes={mes}
             gastoPorDia={gastoPorDia}
