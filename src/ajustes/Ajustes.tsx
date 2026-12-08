@@ -17,7 +17,10 @@ export function Ajustes({
   fotoPropia,
   alCambiarFoto,
   alCerrar,
+  alSalir,
 }: {
+  /** Signs out; the page may ask first. Without it, straight out. */
+  alSalir?: () => void
   /** The photo put on this device, over Google's. */
   fotoPropia: string | null
   alCambiarFoto: (foto: string | null) => void
@@ -171,7 +174,7 @@ export function Ajustes({
       </div>
 
       <div className="acciones pie">
-        <button type="button" className="secundario salir-de-ajustes" onClick={() => void salir()}>
+        <button type="button" className="secundario salir-de-ajustes" onClick={() => (alSalir ? alSalir() : void salir())}>
           Salir de la cuenta
         </button>
       </div>

@@ -800,6 +800,59 @@ describe('closing the panel', () => {
   })
 })
 
+describe('signing out', () => {
+  const pendiente = { id: 'p1', params: { p_amount: 1 }, resumen: 'Gasto de $1' }
+  const montarConSalida = () => {
+    const signOut = vi.fn(async () => ({ error: null }))
+    window.localStorage.setItem('pestana-del-tablero', 'movimientos')
+    render(
+      <ProveedorDeSesion cliente={{ ...auth, signOut }}>
+        {/* No network: what waits cannot leave on its own. */}
+        <Tablero
+          fuente={tablero()}
+          movimientos={movimientos(async () => {
+            throw new ErrorDelServidor('Sin red', 'sin_red')
+          })}
+          mesInicial="2026-10"
+          ahora={ahora}
+        />
+      </ProveedorDeSesion>,
+    )
+    return signOut
+  }
+
+  it('leaves nothing of the money behind in this browser; the theme stays', async () => {
+    localStorage.setItem('plan-de-deudas-extra', '200000')
+    localStorage.setItem('tema', 'oscuro')
+    sessionStorage.setItem('mes-del-tablero', '"2026-10"')
+    const signOut = montarConSalida()
+    await userEvent.click(await screen.findByRole('button', { name: 'Salir' }))
+    await waitFor(() => expect(signOut).toHaveBeenCalled())
+    expect(localStorage.getItem('plan-de-deudas-extra')).toBeNull()
+    expect(sessionStorage.getItem('mes-del-tablero')).toBeNull()
+    expect(localStorage.getItem('tema')).toBe('oscuro')
+    localStorage.removeItem('tema')
+  })
+
+  it('with movements not sent, asks first: Quedarme keeps them, «Salir y borrarlos» drops them', async () => {
+    localStorage.setItem('movimientos-pendientes:erney@example.com', JSON.stringify([pendiente]))
+    const signOut = montarConSalida()
+    await userEvent.click(await screen.findByRole('button', { name: 'Salir' }))
+    const pregunta = screen.getByRole('alertdialog', { name: 'Salir con movimientos sin enviar' })
+    expect(pregunta).toHaveTextContent('Tienes 1 movimiento sin enviar. Si sales ahora se borran de este navegador')
+    expect(signOut).not.toHaveBeenCalled()
+
+    await userEvent.click(within(pregunta).getByRole('button', { name: 'Quedarme' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(localStorage.getItem('movimientos-pendientes:erney@example.com')).not.toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salir' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir y borrarlos' }))
+    await waitFor(() => expect(signOut).toHaveBeenCalled())
+    expect(localStorage.getItem('movimientos-pendientes:erney@example.com')).toBeNull()
+  })
+})
+
 describe('registering without network', () => {
   afterEach(() => {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -808,6 +861,43 @@ describe('registering without network', () => {
     }
   })
   const sinRed = () => new ErrorDelServidor('No hay conexión con el servidor. Revisa tu internet.', 'sin_red')
+
+  it('while it waits, the list shows it marked «Sin enviar», with no menu and nothing to open', async () => {
+    const m = movimientos(async () => {
+      throw sinRed()
+    })
+    montar(m)
+    await userEvent.click(guardar(await registrarGasto()))
+    const lista = screen.getByRole('region', { name: 'Movimientos de octubre' })
+    const fila = (await within(lista).findByText('Sin enviar')).closest('li')!
+    expect(fila).toHaveTextContent('−$12.000')
+    expect(within(fila).queryByRole('button', { name: /Más acciones/ })).toBeNull()
+    await userEvent.click(within(fila).getByRole('button'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('and the summary already counts it in its rubro', async () => {
+    const m = movimientos(async () => {
+      throw sinRed()
+    })
+    montar(m, {
+      cargar: vi.fn(async () => ({
+        hogarId: 'h1',
+        datos: {
+          movimientos: [],
+          partes: [],
+          categorias: [
+            { id: 'hogar', nombre: 'Hogar', nivel: 'rubro', color: 'musgo' },
+            { id: 'mercado', nombre: 'Mercado', nivel: 'category', color: null },
+          ],
+        },
+      })),
+    })
+    await userEvent.click(guardar(await registrarGasto()))
+    await userEvent.click(screen.getByRole('tab', { name: 'Resumen' }))
+    const tarjeta = await screen.findByRole('region', { name: 'Por rubro' })
+    expect(within(tarjeta).getByRole('button', { name: /^Hogar/ })).toHaveTextContent('$12.000')
+  })
 
   it('keeps the movement on the device and sends it, with the same id, once the network is back', async () => {
     let conRed = false

@@ -52,6 +52,9 @@ button.fila:hover, button.fila:focus-visible { background: color-mix(in srgb, va
 .fila-abajo { display: flex; align-items: center; font-size: 13px; color: var(--grafito); min-width: 0; }
 .fila-abajo .cara { width: 18px; height: 18px; font-size: 9px; vertical-align: 0; }
 .fila-detalle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etiqueta-sin-enviar { flex: none; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--mostaza, #c9a227) 22%, transparent); color: var(--tinta); }
+li.sin-enviar .fila { cursor: default; }
+li.sin-enviar .fila-titulo { font-style: italic; }
 
 /* Filters of the month (option B of the filter proposals). */
 .lista-con-filtros { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }

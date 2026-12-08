@@ -45,6 +45,15 @@ export function agregarPendiente(correo: string | null, p: Pendiente): boolean {
   }
 }
 
+/** On signing out: what was not sent does not stay on a shared computer. */
+export function olvidarPendientes(correo: string | null) {
+  try {
+    localStorage.removeItem(clave(correo))
+  } catch {
+    // Nothing kept.
+  }
+}
+
 export function quitarPendiente(correo: string | null, id: string) {
   escribir(correo, leerPendientes(correo).filter((x) => x.id !== id))
 }

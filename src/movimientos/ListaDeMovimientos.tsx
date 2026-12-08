@@ -329,8 +329,18 @@ export function ListaDeMovimientos({
               </h3>
               <ul>
                 {d.lineas.map((l) => (
-                  <li key={l.fila.id} className={alDuplicar && alBorrar ? 'con-menu' : undefined}>
-                    <button className="fila" onClick={() => alElegir(l.fila)}>
+                  <li
+                    key={l.fila.id}
+                    className={[alDuplicar && alBorrar && !l.fila.pendiente ? 'con-menu' : '', l.fila.pendiente ? 'sin-enviar' : '']
+                      .filter(Boolean)
+                      .join(' ') || undefined}
+                  >
+                    {/* Not on the server yet: nothing to correct there until it is sent. */}
+                    <button
+                      className="fila"
+                      aria-disabled={l.fila.pendiente || undefined}
+                      onClick={() => !l.fila.pendiente && alElegir(l.fila)}
+                    >
                       <Cara nombre={l.rubro?.nombre ?? ''} foto={l.rubro?.foto} clase="cara-de-rubro" />
                       <span className="fila-texto">
                         <span className="fila-arriba">
@@ -344,10 +354,11 @@ export function ListaDeMovimientos({
                           <span className="punto" style={{ background: colorDe(l.color) }} />
                           <Cara nombre={l.cuenta} foto={l.foto} />
                           <span className="fila-detalle">{l.detalle}</span>
+                          {l.fila.pendiente && <span className="etiqueta-sin-enviar">Sin enviar</span>}
                         </span>
                       </span>
                     </button>
-                    {alDuplicar && alBorrar && (
+                    {alDuplicar && alBorrar && !l.fila.pendiente && (
                       <MenuDeFila
                         titulo={l.titulo}
                         alVerFactura={

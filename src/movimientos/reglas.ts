@@ -50,6 +50,8 @@ export interface FilaDeMovimiento {
   nota: string | null
   /** `receipt_id`: the receipt attached as evidence, when there is one. */
   reciboId?: string | null
+  /** Registered without network and still on this device: not on the server yet. */
+  pendiente?: boolean
 }
 
 /** Where a stored receipt can be seen: a short-lived signed link, and whether it is a PDF. */

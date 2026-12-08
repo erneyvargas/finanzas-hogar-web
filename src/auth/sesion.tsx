@@ -1,4 +1,5 @@
 import { olvidarFotosEnCache } from '../core/fotosEnCache'
+import { olvidarAlSalir } from './olvidarAlSalir'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Contexto, type EstadoDeSesion } from './contexto'
 
@@ -101,9 +102,11 @@ export function ProveedorDeSesion({
       return error ? mensajeDeEntrada(error.message) : null
     },
     async salir() {
+      const correo = usuario?.email ?? null
       try {
         await cliente.signOut()
       } finally {
+        olvidarAlSalir(correo)
         await olvidarFotosEnCache()
       }
     },

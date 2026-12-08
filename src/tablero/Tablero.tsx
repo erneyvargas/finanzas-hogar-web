@@ -1,12 +1,13 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCargaVisible } from '../core/cargaVisible'
 import { guardarEnLaPestana, leerDeLaPestana } from '../core/recordado'
 import { useSesion } from '../auth/contexto'
 import { Avatar } from '../ajustes/Avatar'
 import { fotoGuardada } from '../core/preferencias'
-import { agregarPendiente, type Pendiente } from '../movimientos/pendientes'
+import { agregarPendiente, leerPendientes, type Pendiente } from '../movimientos/pendientes'
 import { AvisoDePendientes } from '../movimientos/AvisoDePendientes'
-import { diaDe, mesDe, moverMes, resumenDelMes, type ResumenDelMes } from './calculo'
+import { filasPendientes, movimientoDePendiente } from '../movimientos/pendientesEnPantalla'
+import { diaDe, mesDe, moverMes, resumenDelMes } from './calculo'
 import type { FuenteDelTablero } from './fuente'
 import { nombreDelMes } from '../core/formato'
 import type { FuenteDeMovimientos } from '../movimientos/fuente'
@@ -99,7 +100,8 @@ export function Tablero({
   /** With its month: a reload of the same month keeps showing the old one. */
   const [cargado, setCargado] = useState<{
     mes: string
-    r: ResumenDelMes
+    /** What resumenDelMes reads; the summary adds what waits on this device. */
+    entrada: Parameters<typeof resumenDelMes>[0]
     presupuestos: Presupuestos
     rubros: string[]
   } | null>(null)
@@ -170,7 +172,7 @@ export function Tablero({
         if (vivo)
           setCargado({
             mes,
-            r: resumenDelMes({ ...datos, mes, hogarId, hoy: diaDeHoy }),
+            entrada: { ...datos, mes, hogarId, hoy: diaDeHoy },
             presupuestos: datos.presupuestos ?? {},
             rubros: datos.categorias.filter((c) => c.nivel === 'rubro').map((c) => c.id),
           })
@@ -351,6 +353,13 @@ export function Tablero({
     return () => clearTimeout(t)
   }, [])
   const correo = usuario?.email ?? null
+  // Signing out drops what was not sent: with some waiting, it asks first.
+  const [sinEnviarAlSalir, setSinEnviarAlSalir] = useState(0)
+  const pedirSalir = () => {
+    const n = leerPendientes(correo).length
+    if (n > 0) setSinEnviarAlSalir(n)
+    else void salir()
+  }
   const quedoPendiente = (p: Pendiente) => {
     if (!agregarPendiente(correo, p)) return false
     setEnPanel(undefined)
@@ -430,7 +439,31 @@ export function Tablero({
 
   // Only a new month shows the skeleton. A reload after saving keeps the
   // page (and the list's filters) until the new numbers arrive.
-  const resumen = cargado?.mes === mes ? cargado.r : null
+  // Movements registered without network show and count before they reach the server.
+  const [pendientes, setPendientes] = useState(() => leerPendientes(correo))
+  useEffect(() => {
+    const leer = () => setPendientes(leerPendientes(correo))
+    leer()
+    window.addEventListener('pendientes', leer)
+    window.addEventListener('storage', leer)
+    return () => {
+      window.removeEventListener('pendientes', leer)
+      window.removeEventListener('storage', leer)
+    }
+  }, [correo])
+  const datosDeLaLista = lista?.datos
+  const sinEnviar = useMemo(
+    () => (datosDeLaLista ? filasPendientes(pendientes, datosDeLaLista) : []),
+    [pendientes, datosDeLaLista],
+  )
+  const entrada = cargado?.mes === mes ? cargado.entrada : null
+  const resumen = useMemo(() => {
+    if (!entrada) return null
+    if (!datosDeLaLista || sinEnviar.length === 0) return resumenDelMes(entrada)
+    const ids = new Set(entrada.movimientos.map((m) => m.id))
+    const extra = sinEnviar.filter((f) => !ids.has(f.id)).map((f) => movimientoDePendiente(f, datosDeLaLista))
+    return resumenDelMes({ ...entrada, movimientos: [...entrada.movimientos, ...extra] })
+  }, [entrada, sinEnviar, datosDeLaLista])
   const presupuestos = cargado?.mes === mes ? cargado.presupuestos : undefined
   const fijarPresupuestos = fuente.fijarPresupuestos?.bind(fuente)
   const guardarPresupuestos = fijarPresupuestos
@@ -460,7 +493,11 @@ export function Tablero({
   const esqueleto = useCargaVisible(!error && !resumen)
   const esqueletoDeCuentas = useCargaVisible(!!cuentas && !errorDeCuentas && !datosDeCuentas)
   const esqueletoPorVencer = useCargaVisible(!!porVencer && !errorPorVencer && !datosPorVencer)
-  const listaDelMes = lista?.mes === mes ? lista.datos : null
+  const listaDelMes = useMemo(() => {
+    if (lista?.mes !== mes) return null
+    const delMes = sinEnviar.filter((f) => mesDe(f.fecha) === mes)
+    return delMes.length ? { ...lista.datos, movimientos: [...lista.datos.movimientos, ...delMes] } : lista.datos
+  }, [lista, mes, sinEnviar])
   const [pestanaGuardadaAhora, setPestana] = useState<Pestana>(pestanaGuardada)
   const elegirPestana = (p: Pestana) => {
     setPestana(p)
@@ -635,7 +672,7 @@ export function Tablero({
           <Avatar foto={foto} nombre={usuario?.nombre ?? null} correo={usuario?.email ?? null} tam={32} />
           <span className="perfil-nombre">{usuario?.nombre ?? usuario?.email}</span>
         </button>
-        <button className="secundario salir" onClick={() => void salir()}>
+        <button className="secundario salir" onClick={pedirSalir}>
           Salir
         </button>
         {/* Phone: Salir and «Desde factura» go into ⋯, so the month shares the top row. */}
@@ -645,7 +682,7 @@ export function Tablero({
           foto={foto}
           alAjustes={abrirAjustes}
           alDesdeFactura={movimientos && facturas && lista ? abrirFactura : undefined}
-          alSalir={() => void salir()}
+          alSalir={pedirSalir}
         />
       </header>
 
@@ -879,8 +916,23 @@ export function Tablero({
         />
       )}
 
-      {enAjustes && <Ajustes fotoPropia={fotoPropia} alCambiarFoto={setFotoPropia} alCerrar={cerrarAjustes} />}
+      {enAjustes && <Ajustes fotoPropia={fotoPropia} alCambiarFoto={setFotoPropia} alCerrar={cerrarAjustes} alSalir={pedirSalir} />}
       </Suspense>
+
+      {sinEnviarAlSalir > 0 && (
+        <div role="alertdialog" aria-label="Salir con movimientos sin enviar" className="aviso-flotante confirmar-salida">
+          <span>
+            {sinEnviarAlSalir === 1 ? 'Tienes 1 movimiento sin enviar' : `Tienes ${sinEnviarAlSalir} movimientos sin enviar`}. Si
+            sales ahora se borran de este navegador y no llegan a la cuenta.
+          </span>
+          <button type="button" className="secundario" autoFocus onClick={() => setSinEnviarAlSalir(0)}>
+            Quedarme
+          </button>
+          <button type="button" className="secundario" onClick={() => void salir()}>
+            Salir y borrarlos
+          </button>
+        </div>
+      )}
 
       {avisoDeRegla && (
         <div role="status" aria-label="Pago recurrente" className="aviso-flotante">
