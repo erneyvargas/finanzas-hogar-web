@@ -1,7 +1,11 @@
-// Lets the installed app open without network. Only this site's own files
-// are cached; Supabase and the fonts always go to the network, so money
-// data is never served stale.
+// Lets the installed app open without network. This site's own files and
+// the pictures (account and category photos, receipts, the Google face)
+// are cached; the money data from Supabase always goes to the network, so
+// it is never served stale.
 const CACHE = 'finanzas-v1'
+// Kept apart so signing out can empty it (src/core/fotosEnCache.ts).
+const FOTOS = 'finanzas-fotos-v1'
+const MAXIMO_DE_FOTOS = 400
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icono.svg'])))
@@ -12,15 +16,52 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE && k !== FOTOS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })
+
+/**
+ * A Supabase Storage picture: its signed link changes on every load, so it
+ * is kept under its path alone (no token). Google's photo keeps its URL.
+ */
+function claveDeFoto(url, req) {
+  if (/\/storage\/v1\/object\/(sign|public|authenticated)\//.test(url.pathname)) return url.origin + url.pathname
+  if (req.destination === 'image' && /(^|\.)googleusercontent\.com$/.test(url.hostname)) return url.href
+  return null
+}
+
+async function guardarFoto(clave, respuesta) {
+  const c = await caches.open(FOTOS)
+  await c.put(clave, respuesta)
+  const claves = await c.keys()
+  // The oldest go first once there are too many.
+  for (const k of claves.slice(0, Math.max(0, claves.length - MAXIMO_DE_FOTOS))) await c.delete(k)
+}
+
+/** From the cache at once, and refreshed behind it, so a changed photo shows on the next visit. */
+function fotoDesdeCache(e, clave) {
+  const red = fetch(e.request).then((r) => {
+    if (r.ok || r.type === 'opaque') e.waitUntil(guardarFoto(clave, r.clone()))
+    return r
+  })
+  e.respondWith(
+    caches.open(FOTOS).then((c) => c.match(clave)).then((hit) => {
+      if (hit) {
+        red.catch(() => {})
+        return hit
+      }
+      return red
+    }),
+  )
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
+  const clave = claveDeFoto(url, req)
+  if (clave) return fotoDesdeCache(e, clave)
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return
 
   // The page: the network first, so a new version shows at once; the cache when offline.

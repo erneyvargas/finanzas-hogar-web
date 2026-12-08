@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCargaVisible } from '../core/cargaVisible'
 import { guardarEnLaPestana, leerDeLaPestana } from '../core/recordado'
 import { useSesion } from '../auth/sesion'
+import { Ajustes, Avatar } from '../ajustes/Ajustes'
+import { fotoGuardada } from '../core/preferencias'
 import { diaDe, mesDe, moverMes, resumenDelMes, type ResumenDelMes } from './calculo'
 import type { FuenteDelTablero } from './fuente'
 import { colorDe, dinero, nombreDelMes } from '../core/formato'
@@ -72,6 +74,18 @@ export function Tablero({
   ahora?: () => Date
 }) {
   const { usuario, salir } = useSesion()
+  // Ajustes, and the photo put on this device (over Google's).
+  const [enAjustes, setEnAjustes] = useState(false)
+  const [fotoPropia, setFotoPropia] = useState(() => fotoGuardada(usuario?.email ?? null))
+  const foto = fotoPropia ?? usuario?.foto ?? null
+  const abrirAjustes = () => {
+    abridor.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setEnAjustes(true)
+  }
+  const cerrarAjustes = useCallback(() => {
+    setEnAjustes(false)
+    abridor.current?.focus()
+  }, [])
   const hoy = mesDe(new Date().toISOString())
   /** Today in Bogotá; a string, so the effect below reruns only when the day changes. */
   const diaDeHoy = diaDe(ahora())
@@ -539,7 +553,7 @@ export function Tablero({
   const porPagar = datosPorVencer ? porPagarEn30Dias(vencimientos(datosPorVencer, diaDeHoy), diaDeHoy).length : 0
 
   return (
-    <div className={`marco ${enPanel !== undefined || enCuentas !== undefined || enRegla !== undefined ? 'con-panel' : ''}`}>
+    <div className={`marco ${enPanel !== undefined || enCuentas !== undefined || enRegla !== undefined || enAjustes ? 'con-panel' : ''}`}>
       <header className="barra">
         <span className="marca-texto">Finanzas del hogar</span>
         {usaMes && (
@@ -567,13 +581,19 @@ export function Tablero({
             Saldos al {Number(diaDeHoy.slice(8))} de {nombreDelMes(diaDeHoy.slice(0, 7))}
           </span>
         )}
-        <span className="apagado correo">{usuario?.email}</span>
+        <button type="button" className="perfil-boton correo" aria-label="Ajustes" onClick={abrirAjustes}>
+          <Avatar foto={foto} nombre={usuario?.nombre ?? null} correo={usuario?.email ?? null} tam={32} />
+          <span className="perfil-nombre">{usuario?.nombre ?? usuario?.email}</span>
+        </button>
         <button className="secundario salir" onClick={() => void salir()}>
           Salir
         </button>
         {/* Phone: Salir and «Desde factura» go into ⋯, so the month shares the top row. */}
         <MenuDeLaBarra
           correo={usuario?.email ?? null}
+          nombre={usuario?.nombre ?? null}
+          foto={foto}
+          alAjustes={abrirAjustes}
           alDesdeFactura={movimientos && facturas && lista ? abrirFactura : undefined}
           alSalir={() => void salir()}
         />
@@ -794,6 +814,8 @@ export function Tablero({
         />
       )}
 
+      {enAjustes && <Ajustes fotoPropia={fotoPropia} alCambiarFoto={setFotoPropia} alCerrar={cerrarAjustes} />}
+
       {avisoDeRegla && (
         <div role="status" aria-label="Pago recurrente" className="aviso-flotante">
           <span>{avisoDeRegla}</span>
@@ -895,10 +917,16 @@ function cifraCorta(n: number) {
 /** Phone: the ⋯ of the top bar, with the account, «Desde factura» and Salir. */
 function MenuDeLaBarra({
   correo,
+  nombre,
+  foto,
+  alAjustes,
   alDesdeFactura,
   alSalir,
 }: {
   correo: string | null
+  nombre: string | null
+  foto: string | null
+  alAjustes: () => void
   alDesdeFactura?: () => void
   alSalir: () => void
 }) {
@@ -925,12 +953,28 @@ function MenuDeLaBarra({
   return (
     <div className="menu-de-la-barra" ref={raiz}>
       <button type="button" className="mas-opciones" aria-label="Más opciones" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}>
-        <span aria-hidden="true">⋯</span>
+        {/* The phone's corner shows who is in: the face opens this menu. */}
+        <Avatar foto={foto} nombre={nombre} correo={correo} tam={32} />
       </button>
       {/* Only while open: closed, nothing in it repeats the wide screen's buttons. */}
       {abierto && (
         <div className="menu-de-la-barra-lista">
-          {correo && <p className="apagado">{correo}</p>}
+          <div className="menu-perfil">
+            <Avatar foto={foto} nombre={nombre} correo={correo} tam={40} />
+            <span>
+              {nombre && <strong>{nombre}</strong>}
+              {correo && <span className="apagado">{correo}</span>}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setAbierto(false)
+              alAjustes()
+            }}
+          >
+            Ajustes
+          </button>
           {alDesdeFactura && (
             <button
               type="button"

@@ -1,8 +1,13 @@
+import { olvidarFotosEnCache } from '../core/fotosEnCache'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 
 /** The signed-in user, as much as the screens need. */
 export interface Usuario {
   email: string | null
+  /** The name this person gave in Ajustes, else the one Google sent. */
+  nombre: string | null
+  /** Google's profile photo, when the account came from Google. */
+  foto: string | null
 }
 
 /**
@@ -23,6 +28,8 @@ export interface ClienteDeAuth {
     options: { redirectTo: string }
   }): Promise<{ error: { message: string } | null }>
   signOut(): Promise<{ error: unknown }>
+  /** Writes the account's own metadata (the name). Optional: without it, the name cannot be changed. */
+  updateUser?(atributos: { data: Record<string, unknown> }): Promise<{ error: { message: string } | null }>
 }
 
 interface EstadoDeSesion {
@@ -32,13 +39,22 @@ interface EstadoDeSesion {
   /** Leaves for Google and comes back signed in; a message when it cannot start. */
   entrarConGoogle(): Promise<string | null>
   salir(): Promise<void>
+  /** Saves the name shown in the app; a message when it cannot. Absent when the client cannot. */
+  guardarNombre?(nombre: string): Promise<string | null>
 }
 
 const Contexto = createContext<EstadoDeSesion | null>(null)
 
 function usuarioDe(sesion: unknown): Usuario | null {
-  const s = sesion as { user?: { email?: string | null } } | null
-  return s?.user ? { email: s.user.email ?? null } : null
+  const s = sesion as { user?: { email?: string | null; user_metadata?: Record<string, unknown> } } | null
+  if (!s?.user) return null
+  const meta = s.user.user_metadata ?? {}
+  const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  return {
+    email: s.user.email ?? null,
+    nombre: texto(meta.nombre) ?? texto(meta.full_name) ?? texto(meta.name),
+    foto: texto(meta.avatar_url) ?? texto(meta.picture),
+  }
 }
 
 /** What the user reads when signing in fails, in plain words. */
@@ -93,7 +109,18 @@ export function ProveedorDeSesion({
     },
     async salir() {
       await cliente.signOut()
+      await olvidarFotosEnCache()
     },
+    guardarNombre: cliente.updateUser
+      ? async (nombre) => {
+          const limpio = nombre.trim()
+          const { error } = await cliente.updateUser!({ data: { nombre: limpio } })
+          if (error) return /fetch|network/i.test(error.message) ? 'No hay conexión con el servidor. Revisa tu internet.' : 'No se pudo guardar el nombre.'
+          // The auth event brings it too; this shows it at once, also where no event comes.
+          setUsuario((u) => (u ? { ...u, nombre: limpio || null } : u))
+          return null
+        }
+      : undefined,
   }
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>

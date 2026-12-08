@@ -1,3 +1,4 @@
+import { enlacesRecordados, recordarEnlaces } from '../core/fotosEnCache'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { limitesDelMes } from '../tablero/calculo'
 import { todas } from '../tablero/datos'
@@ -58,8 +59,12 @@ export async function firmarFotos(sb: SupabaseClient, rutas: string[]): Promise<
   try {
     const { data } = await sb.storage.from(BUCKET_DE_FOTOS).createSignedUrls(rutas, 60 * 60 * 12)
     for (const f of data ?? []) if (f.path && f.signedUrl && !f.error) enlaces.set(f.path, f.signedUrl)
+    recordarEnlaces(enlaces)
   } catch {
-    // No photos is not worth an error: the initials stand in.
+    // No network: the last links signed. Expired or not, the service worker
+    // answers them from its cache, which keys a photo by its path alone.
+    const viejos = enlacesRecordados()
+    for (const r of rutas) if (viejos[r]) enlaces.set(r, viejos[r])
   }
   return enlaces
 }

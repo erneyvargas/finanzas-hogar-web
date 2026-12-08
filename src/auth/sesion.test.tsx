@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
@@ -117,5 +117,60 @@ describe('signing in', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'La entrada con Google no está activada todavía.',
     )
+  })
+})
+
+describe('Ajustes', () => {
+  function conPerfil() {
+    const cliente = clienteFalso({ conSesion: true })
+    cliente.getSession = vi.fn(async () => ({
+      data: { session: { user: { email: 'erney@example.com', user_metadata: { full_name: 'Erney Vargas' } } } },
+    }))
+    cliente.updateUser = vi.fn(async () => ({ error: null }))
+    return cliente
+  }
+
+  it('shows the Google name and saves a new one to the account', async () => {
+    const cliente = conPerfil()
+    render(<App cliente={cliente} fuente={sinDatos} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajustes' }))
+    const panel = screen.getByRole('dialog', { name: 'Ajustes' })
+    const campo = within(panel).getByLabelText('Nombre')
+    expect(campo).toHaveValue('Erney Vargas')
+    expect(within(panel).getByText('EV')).toBeInTheDocument()
+
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'Erney')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Guardar' }))
+    expect(cliente.updateUser).toHaveBeenCalledWith({ data: { nombre: 'Erney' } })
+    expect(await within(panel).findByText('Nombre guardado.')).toBeInTheDocument()
+  })
+
+  it('the theme is chosen here and kept on the device', async () => {
+    render(<App cliente={conPerfil()} fuente={sinDatos} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajustes' }))
+    const tema = screen.getByRole('group', { name: 'Tema' })
+    expect(within(tema).getByRole('button', { name: 'Automático' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(within(tema).getByRole('button', { name: 'Oscuro' }))
+    expect(document.documentElement.dataset.tema).toBe('oscuro')
+    expect(localStorage.getItem('tema')).toBe('oscuro')
+
+    await userEvent.click(within(tema).getByRole('button', { name: 'Automático' }))
+    expect(document.documentElement.dataset.tema).toBeUndefined()
+    expect(localStorage.getItem('tema')).toBeNull()
+
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).toBeNull()
+  })
+
+  it('signing out forgets the cached photo links', async () => {
+    localStorage.setItem('fotos-firmadas', '{"a.jpg":"https://x/a.jpg"}')
+    const cliente = conPerfil()
+    render(<App cliente={cliente} fuente={sinDatos} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajustes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salir de la cuenta' }))
+    expect(cliente.signOut).toHaveBeenCalled()
+    await waitFor(() => expect(localStorage.getItem('fotos-firmadas')).toBeNull())
   })
 })

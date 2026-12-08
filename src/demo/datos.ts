@@ -38,6 +38,7 @@ export const auth = {
   signInWithPassword: async () => ({ error: null }),
   signInWithOAuth: async () => ({ error: null }),
   signOut: async () => ({ error: null }),
+  updateUser: async () => ({ error: null }),
 } as unknown as ClienteDeAuth
 
 const RUBROS = [
