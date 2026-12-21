@@ -47,6 +47,7 @@ describe('reading refunds', () => {
               id: 'd1', kind: 'income', amount: 300000, occurred_at: '2026-12-20T15:00:00Z', account_id: 'tc', category_id: 'tv',
               rubro_id: 'hogar', merchant_name: 'TV', note: null, receipt_id: null,
               reversa: { kind: 'expense', voided: false, deleted_at: null, merchant_name: 'TV', note: null },
+              devoluciones: [{ id: 'r1', amount: 5, kind: 'income', voided: false, deleted_at: '2026-12-01' }],
             },
           ],
           error: null,
@@ -56,7 +57,11 @@ describe('reading refunds', () => {
 
     const [fila] = await fuenteDeMovimientosDeSupabase(sb, async () => 'h1').buscar!({ texto: 'TV', cuentaIds: [], categoriaIds: [] })
 
-    expect(pedido).toContain('reversa:reversal_of(kind, voided, deleted_at, merchant_name, note)')
+    // The purchase (many-to-one), with its refunds and its card plan; and this row's own refunds.
+    expect(pedido).toContain('reversa:reversal_of(id, kind, voided, deleted_at, merchant_name, note, amount, ')
+    expect(pedido).toContain('planes:card_installment_plans!origin_transaction_id(id, deleted_at)')
+    expect(pedido).toContain('devoluciones:transactions!reversal_of(id, amount, kind, voided, deleted_at)')
     expect(esDevolucion(fila)).toBe(true)
+    expect(fila.devoluciones).toEqual([{ id: 'r1', tipo: 'income', monto: 5, anulada: false, borrada: true }])
   })
 })

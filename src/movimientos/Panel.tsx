@@ -19,11 +19,15 @@ import {
   MENSAJE_GENERICO,
   cambiosDe,
   cuentasPara,
+  devueltoDe,
   fechaParaServidor,
   gastoNeto,
   leerMonto,
   masUsadas,
+  problemaDeBorrado,
+  problemaDeCorreccion,
   rutaDeCategoria,
+  tituloDeDevolucion,
   type DatosDeMovimientos,
   type FilaDeMovimiento,
   type Llamada,
@@ -131,6 +135,11 @@ export function Panel({
   }
 
   const [base, setBase] = useState(original)
+  // The server does not know refunds: a refund keeps its purchase's account
+  // and category, and a refunded purchase keeps its own (problemaDeCorreccion).
+  const devolucion = base ? tituloDeDevolucion(base, datos.categorias) : null
+  const devuelto = base && !devolucion ? devueltoDe(base) : 0
+  const fijas = !!devolucion || devuelto > 0
   const [tipo, setTipo] = useState<Tipo>(desde?.tipo ?? 'expense')
   const [montoTexto, setMontoTexto] = useState(
     desde ? miles(desde.monto) : montoInicial && montoInicial > 0 ? miles(montoInicial) : '',
@@ -509,7 +518,10 @@ export function Panel({
   async function corregir() {
     const monto = validar()
     if (monto === null || !base) return
-    const llamadas = cambiosDe(base, { monto, categoriaId, cuentaId, dia, nota, comercio })
+    const edicion = { monto, categoriaId, cuentaId, dia, nota, comercio }
+    const problema = problemaDeCorreccion(base, edicion)
+    if (problema) return setError(new ErrorDelServidor(problema, 'local'))
+    const llamadas = cambiosDe(base, edicion)
     if (llamadas.length === 0) return alCerrar(huboCambios)
     setGuardando(true)
     setError(null)
@@ -533,6 +545,12 @@ export function Panel({
 
   async function borrar() {
     if (!base) return
+    const problema = problemaDeBorrado(base)
+    if (problema) {
+      setError(new ErrorDelServidor(problema, 'local'))
+      setBorrando(false)
+      return
+    }
     setGuardando(true)
     setError(null)
     try {
@@ -625,15 +643,26 @@ export function Panel({
           </div>
         )}
 
-        <CampoDeCategoria
-          tipo={tipo}
-          opciones={opciones}
-          usos={usos}
-          categoriaId={categoriaId}
-          rutaDeRespaldo={rutaDeRespaldo}
-          busquedaInicial={desde ? '' : busquedaInicial}
-          alElegir={elegirCategoria}
-        />
+        {fijas ? (
+          <div className="campo categoria-fija">
+            <span className="apagado">Categoría</span> <b>{rutaDeCategoria(categoriaId, datos.categorias).texto}</b>
+            <p className="nota">
+              {devolucion
+                ? `${devolucion}: la cuenta y la categoría son las de la compra.`
+                : `Esta compra tiene devoluciones: su cuenta y su categoría no cambian aquí, y su valor no baja de lo devuelto (${dinero(devuelto)}).`}
+            </p>
+          </div>
+        ) : (
+          <CampoDeCategoria
+            tipo={tipo}
+            opciones={opciones}
+            usos={usos}
+            categoriaId={categoriaId}
+            rutaDeRespaldo={rutaDeRespaldo}
+            busquedaInicial={desde ? '' : busquedaInicial}
+            alElegir={elegirCategoria}
+          />
+        )}
 
         <fieldset className="campo cuenta">
           <legend>{tipo === 'expense' ? 'Sale de' : 'Entra a'}</legend>
@@ -652,6 +681,7 @@ export function Panel({
               <span className="apagado">Sin cuenta para este tipo</span>
             )}
           </div>
+          {!fijas && (
           <div className="chips">
             {chips.map((id) => {
               const c = datos.cuentas.find((x) => x.id === id)!
@@ -666,7 +696,8 @@ export function Panel({
               Otra…
             </button>
           </div>
-          {otra && (
+          )}
+          {otra && !fijas && (
             <SelectorDeCuenta
               etiqueta="Otra cuenta"
               soloLista
@@ -701,6 +732,7 @@ export function Panel({
               <label htmlFor="p-fecha">Fecha</label>
               <CampoDeFecha id="p-fecha" dia={dia} hoy={hoy} alCambiar={setDia} />
             </div>
+            {!devolucion && (
             <div className="campo">
               <label htmlFor="p-comercio">Comercio</label>
               <CampoConSugerencias
@@ -711,6 +743,7 @@ export function Panel({
                 nombreDeLista="Sugerencias de comercio"
               />
             </div>
+            )}
           </div>
 
           {montoSugerido !== null && (

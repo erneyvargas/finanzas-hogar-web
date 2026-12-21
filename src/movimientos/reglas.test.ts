@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { diaDe } from '../tablero/calculo'
 import {
   ErrorDelServidor,
   cambiosDe,
   categoriasPara,
   compraDe,
+  devueltoDe,
+  problemaDeBorrado,
+  problemaDeCorreccion,
+  topeDeDevolucion,
   cuentaComoIngreso,
   cuentasPara,
   esDevolucion,
@@ -15,6 +20,7 @@ import {
   traducirError,
   type CategoriaDeMovimiento,
   type Cuenta,
+  type Edicion,
   type FilaDeMovimiento,
 } from './reglas'
 
@@ -199,5 +205,97 @@ describe('refunds (devoluciones)', () => {
       tipo: 'expense', anulada: false, borrada: true, comercio: null, nota: 'x',
     })
     expect(compraDe(null)).toBeNull()
+  })
+})
+
+describe('correcting and deleting refunds and refunded purchases', () => {
+  const hija = (id: string, monto: number, o: Partial<{ tipo: string; anulada: boolean; borrada: boolean }> = {}) => ({
+    id, monto, tipo: 'income', anulada: false, borrada: false, ...o,
+  })
+  // The TV: $4.000.000 on the card, $900.000 already given back by another refund.
+  const compraDelTv = { tipo: 'expense', anulada: false, borrada: false, comercio: 'TV', nota: null, id: 'tv', monto: 4000000 }
+  const devolucion = (parcial: Partial<FilaDeMovimiento> = {}) =>
+    fila({
+      id: 'd1', tipo: 'income', monto: 300000, comercio: 'TV',
+      reversa: { ...compraDelTv, devoluciones: [hija('d1', 300000), hija('d0', 600000)] },
+      ...parcial,
+    })
+  const editar = (f: FilaDeMovimiento, cambio: Partial<Edicion> = {}): Edicion => ({
+    monto: f.monto, categoriaId: f.categoriaId ?? '', cuentaId: f.cuentaId, dia: diaDe(f.fecha), nota: f.nota ?? '', ...cambio,
+  })
+
+  it('a refund is capped at the purchase minus its other live refunds', () => {
+    expect(topeDeDevolucion(devolucion())).toBe(3400000)
+    // A voided, deleted or non-income row pointing to the purchase is not a refund.
+    const conRuido = devolucion({
+      reversa: { ...compraDelTv, devoluciones: [hija('d1', 300000), hija('d0', 600000), hija('x', 100, { anulada: true }), hija('y', 100, { borrada: true }), hija('z', 100, { tipo: 'expense' })] },
+    })
+    expect(topeDeDevolucion(conRuido)).toBe(3400000)
+    expect(topeDeDevolucion(fila({}))).toBeNull()
+  })
+
+  it('a refund above the cap is refused with the amount still to give back', () => {
+    const d = devolucion()
+    expect(problemaDeCorreccion(d, editar(d, { monto: 3500000 }))).toBe(
+      'La devolución no puede pasar de lo que falta por devolver ($3.400.000)',
+    )
+    expect(problemaDeCorreccion(d, editar(d, { monto: 3400000, nota: 'Otra', dia: '2026-10-25' }))).toBeNull()
+  })
+
+  it('a refund cannot change category, account or merchant', () => {
+    const d = devolucion()
+    expect(problemaDeCorreccion(d, editar(d, { categoriaId: 'sueldo' }))).toBe('En una devolución solo se corrigen el monto, la fecha y la nota.')
+    expect(problemaDeCorreccion(d, editar(d, { cuentaId: 'efe' }))).toBe('En una devolución solo se corrigen el monto, la fecha y la nota.')
+    expect(problemaDeCorreccion(d, editar(d, { comercio: 'Otro' }))).toBe('En una devolución solo se corrigen el monto, la fecha y la nota.')
+  })
+
+  it('the refund of a deferred purchase stays full', () => {
+    const d = devolucion({ monto: 4000000, reversa: { ...compraDelTv, diferida: true, devoluciones: [hija('d1', 4000000)] } })
+    expect(problemaDeCorreccion(d, editar(d, { monto: 3000000 }))).toBe('Una compra diferida solo se puede devolver completa')
+    expect(problemaDeCorreccion(d, editar(d, { nota: 'Garantía' }))).toBeNull()
+  })
+
+  it('a purchase with live refunds keeps its account and category, and its amount cannot go below them', () => {
+    const tv = fila({ id: 'tv', monto: 4000000, comercio: 'TV', devoluciones: [hija('d1', 300000), hija('d0', 600000), hija('x', 5, { borrada: true })] })
+    expect(devueltoDe(tv)).toBe(900000)
+    expect(problemaDeCorreccion(tv, editar(tv, { cuentaId: 'efe' }))).toBe('Esta compra tiene devoluciones: no puede cambiar de cuenta.')
+    expect(problemaDeCorreccion(tv, editar(tv, { categoriaId: 'carnes' }))).toBe(
+      'Esta compra tiene devoluciones: cambia su categoría desde el celular, que también se la cambia a ellas.',
+    )
+    expect(problemaDeCorreccion(tv, editar(tv, { monto: 800000 }))).toBe('El monto no puede bajar de lo devuelto ($900.000)')
+    expect(problemaDeCorreccion(tv, editar(tv, { monto: 900000, comercio: 'Televisor' }))).toBeNull()
+  })
+
+  it('a purchase with live refunds is not deleted; one whose refunds are gone is', () => {
+    expect(problemaDeBorrado(fila({ devoluciones: [hija('d1', 300000)] }))).toBe('Primero borra sus devoluciones')
+    expect(problemaDeBorrado(fila({ devoluciones: [hija('d1', 300000, { borrada: true })] }))).toBeNull()
+  })
+
+  it('the full refund of a deferred purchase is deleted from the phone, which turns its plan back on', () => {
+    const d = devolucion({ monto: 4000000, reversa: { ...compraDelTv, diferida: true } })
+    expect(problemaDeBorrado(d)).toBe('Borra esta devolución desde el celular: también vuelve a activar las cuotas de la compra.')
+    expect(problemaDeBorrado(devolucion())).toBeNull()
+  })
+
+  it('ordinary corrections and deletes are unchanged', () => {
+    const m = fila({})
+    const cambio = editar(m, { monto: 7000, categoriaId: 'carnes', cuentaId: 'efe', comercio: 'Otro' })
+    expect(problemaDeCorreccion(m, cambio)).toBeNull()
+    expect(problemaDeBorrado(m)).toBeNull()
+    expect(cambiosDe(m, cambio).map((l) => l.funcion)).toEqual(['cambiar_categoria', 'cambiar_cuenta', 'cambiar_monto', 'cambiar_comercio'])
+    // An income pointing to a voided original (a migration correction) is ordinary too.
+    const correccion = devolucion({ reversa: { ...compraDelTv, anulada: true } })
+    expect(problemaDeCorreccion(correccion, editar(correccion, { monto: 9000000, cuentaId: 'efe' }))).toBeNull()
+  })
+
+  it('reads the purchase amount, its refunds and its plan from the embed', () => {
+    expect(
+      compraDe({
+        id: 'tv', kind: 'expense', voided: false, deleted_at: null, merchant_name: 'TV', note: null, amount: '4000000',
+        devoluciones: [{ id: 'd1', amount: 300000, kind: 'income', voided: false, deleted_at: null }],
+        planes: [{ id: 'p1', deleted_at: null }],
+      }),
+    ).toEqual({ ...compraDelTv, diferida: true, devoluciones: [hija('d1', 300000)] })
+    expect(compraDe({ kind: 'expense', voided: false, deleted_at: null, planes: [{ id: 'p1', deleted_at: '2026-01-01' }] })?.diferida).toBe(false)
   })
 })

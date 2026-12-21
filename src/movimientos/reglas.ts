@@ -1,3 +1,4 @@
+import { dinero } from '../core/formato'
 import { horaDe, diaDe } from '../tablero/calculo'
 
 /**
@@ -54,6 +55,18 @@ export interface FilaDeMovimiento {
   pendiente?: boolean
   /** The row its `reversal_of` points to, when it has one. See [esDevolucion]. */
   reversa?: CompraDevuelta | null
+  /** The rows whose `reversal_of` points to this one; see [devueltoDe]. */
+  devoluciones?: HijaDeCompra[]
+}
+
+/** A row whose `reversal_of` points to a purchase, as the reverse embed brings it. */
+export interface HijaDeCompra {
+  id: string
+  /** Its `kind`. */
+  tipo: string
+  monto: number
+  anulada: boolean
+  borrada: boolean
 }
 
 /**
@@ -67,6 +80,11 @@ export interface CompraDevuelta {
   borrada: boolean
   comercio: string | null
   nota: string | null
+  /** Only with [SELECT_PARA_CORREGIR]: its id and amount, the rows pointing to it, and whether a live card plan defers it. */
+  id?: string
+  monto?: number
+  devoluciones?: HijaDeCompra[]
+  diferida?: boolean
 }
 
 /**
@@ -76,10 +94,47 @@ export interface CompraDevuelta {
  */
 export const SELECT_DE_LA_COMPRA = 'reversa:reversal_of(kind, voided, deleted_at, merchant_name, note)'
 
+const COLUMNAS_DE_HIJA = 'id, amount, kind, voided, deleted_at'
+
+/**
+ * [SELECT_DE_LA_COMPRA] plus what the correction guards need: the
+ * purchase's amount, its other refunds and its card plan
+ * (`card_installment_plans.origin_transaction_id`), and this row's own
+ * refunds. `transactions!reversal_of` is the reverse embed (the rows whose
+ * `reversal_of` points here).
+ */
+export const SELECT_PARA_CORREGIR =
+  `reversa:reversal_of(id, kind, voided, deleted_at, merchant_name, note, amount, ` +
+  `devoluciones:transactions!reversal_of(${COLUMNAS_DE_HIJA}), ` +
+  `planes:card_installment_plans!origin_transaction_id(id, deleted_at)), ` +
+  `devoluciones:transactions!reversal_of(${COLUMNAS_DE_HIJA})`
+
+/** The rows of a reverse embed as [HijaDeCompra]; `undefined` when the query did not ask for them. */
+export function hijasDe(crudas: unknown): HijaDeCompra[] | undefined {
+  if (!Array.isArray(crudas)) return undefined
+  return (crudas as { id: string; amount: unknown; kind: string; voided?: boolean | null; deleted_at?: string | null }[]).map((h) => ({
+    id: h.id,
+    tipo: h.kind,
+    monto: Number(h.amount),
+    anulada: h.voided === true,
+    borrada: h.deleted_at != null,
+  }))
+}
+
 /** The embedded row of [SELECT_DE_LA_COMPRA] as [CompraDevuelta]; `null` when there is none. */
 export function compraDe(cruda: unknown): CompraDevuelta | null {
   const c = (Array.isArray(cruda) ? cruda[0] : cruda) as
-    | { kind?: string; voided?: boolean | null; deleted_at?: string | null; merchant_name?: string | null; note?: string | null }
+    | {
+        id?: string
+        kind?: string
+        voided?: boolean | null
+        deleted_at?: string | null
+        merchant_name?: string | null
+        note?: string | null
+        amount?: unknown
+        devoluciones?: unknown
+        planes?: { deleted_at?: string | null }[] | null
+      }
     | null
     | undefined
   if (!c) return null
@@ -89,6 +144,10 @@ export function compraDe(cruda: unknown): CompraDevuelta | null {
     borrada: c.deleted_at != null,
     comercio: c.merchant_name ?? null,
     nota: c.note ?? null,
+    id: c.id,
+    monto: c.amount == null ? undefined : Number(c.amount),
+    devoluciones: hijasDe(c.devoluciones),
+    diferida: Array.isArray(c.planes) ? c.planes.some((p) => p.deleted_at == null) : undefined,
   }
 }
 
@@ -98,9 +157,15 @@ export function compraDe(cruda: unknown): CompraDevuelta | null {
  * correction of the three-groups migration and stays ordinary income. Same
  * rule as the phone's `sqlEsDevolucion`; it is the only way the web asks it.
  */
-export function esDevolucion(m: { tipo: string; anulado?: boolean; reversa?: CompraDevuelta | null }): boolean {
+export function esDevolucion(m: {
+  tipo: string
+  anulado?: boolean
+  /** Only rows of an embed can come deleted; the queries leave the rest out. */
+  borrado?: boolean
+  reversa?: CompraDevuelta | null
+}): boolean {
   const c = m.reversa
-  return m.tipo === 'income' && m.anulado !== true && !!c && c.tipo === 'expense' && !c.anulada && !c.borrada
+  return m.tipo === 'income' && m.anulado !== true && m.borrado !== true && !!c && c.tipo === 'expense' && !c.anulada && !c.borrada
 }
 
 /** What a movement adds to spending: an expense its amount, a refund its amount negative, anything else 0. */
@@ -331,4 +396,80 @@ export function traducirError(e: {
 export function leerMonto(texto: string): number {
   const limpio = texto.replace(/[$\s.]/g, '').replace(',', '.')
   return limpio ? Number(limpio) : NaN
+}
+
+/** The live refunds among [hijas], the rows pointing to [compra]: asked with [esDevolucion], never another way. */
+function devolucionesVivas(compra: CompraDevuelta, hijas: HijaDeCompra[] | undefined): HijaDeCompra[] {
+  return (hijas ?? []).filter((h) => esDevolucion({ tipo: h.tipo, anulado: h.anulada, borrado: h.borrada, reversa: compra }))
+}
+
+const sumaDe = (hs: HijaDeCompra[]) => hs.reduce((s, h) => s + h.monto, 0)
+
+/** How much of a purchase its live refunds gave back; 0 for anything else. */
+export function devueltoDe(m: FilaDeMovimiento): number {
+  // The list holds live rows only: this one is not voided nor deleted.
+  const comoCompra: CompraDevuelta = { tipo: m.tipo, anulada: false, borrada: false, comercio: m.comercio, nota: m.nota }
+  return sumaDe(devolucionesVivas(comoCompra, m.devoluciones))
+}
+
+/**
+ * The most a refund can be: its purchase's amount minus the purchase's
+ * other live refunds. `null` when it is not a refund or the purchase's
+ * amount is unknown.
+ */
+export function topeDeDevolucion(m: FilaDeMovimiento): number | null {
+  const compra = m.reversa
+  if (!esDevolucion(m) || !compra || compra.monto == null) return null
+  const otras = devolucionesVivas(compra, compra.devoluciones).filter((h) => h.id !== m.id)
+  return compra.monto - sumaDe(otras)
+}
+
+export const SOLO_MONTO_FECHA_Y_NOTA = 'En una devolución solo se corrigen el monto, la fecha y la nota.'
+export const CUENTA_DE_COMPRA_CON_DEVOLUCIONES = 'Esta compra tiene devoluciones: no puede cambiar de cuenta.'
+export const CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES =
+  'Esta compra tiene devoluciones: cambia su categoría desde el celular, que también se la cambia a ellas.'
+
+/**
+ * Why a correction cannot be saved, or `null` when it can. The server
+ * functions do not know refunds, so the web keeps the design's rules
+ * (devoluciones, «Ediciones»): a refund only changes amount (up to what is
+ * left to give back, all of it for a deferred purchase), date and note; a
+ * purchase with live refunds keeps its account and category, and its
+ * amount cannot go below what was given back.
+ */
+export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicion): string | null {
+  const limpio = (t: string | null | undefined) => (t ?? '').trim().replace(/\s+/g, ' ')
+  if (esDevolucion(original)) {
+    const comercioCambia = editado.comercio !== undefined && limpio(editado.comercio) !== limpio(original.comercio)
+    if (editado.categoriaId !== original.categoriaId || editado.cuentaId !== original.cuentaId || comercioCambia) {
+      return SOLO_MONTO_FECHA_Y_NOTA
+    }
+    if (original.reversa?.diferida && original.reversa.monto != null && editado.monto !== original.reversa.monto) {
+      return 'Una compra diferida solo se puede devolver completa'
+    }
+    const tope = topeDeDevolucion(original)
+    if (tope !== null && editado.monto > tope) {
+      return `La devolución no puede pasar de lo que falta por devolver (${dinero(tope)})`
+    }
+    return null
+  }
+  const devuelto = devueltoDe(original)
+  if (devuelto <= 0) return null
+  if (editado.cuentaId !== original.cuentaId) return CUENTA_DE_COMPRA_CON_DEVOLUCIONES
+  if (editado.categoriaId !== original.categoriaId) return CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES
+  if (editado.monto < devuelto) return `El monto no puede bajar de lo devuelto (${dinero(devuelto)})`
+  return null
+}
+
+/**
+ * Why a movement cannot be deleted from the web, or `null` when it can: a
+ * purchase with live refunds goes after them; the full refund of a
+ * deferred purchase is deleted from the phone, which turns the plan back on.
+ */
+export function problemaDeBorrado(m: FilaDeMovimiento): string | null {
+  if (devueltoDe(m) > 0) return 'Primero borra sus devoluciones'
+  if (esDevolucion(m) && m.reversa?.diferida && m.monto === m.reversa.monto) {
+    return 'Borra esta devolución desde el celular: también vuelve a activar las cuotas de la compra.'
+  }
+  return null
 }

@@ -12,6 +12,7 @@ import {
   cuentaComoIngreso,
   esDevolucion,
   gastoNeto,
+  problemaDeBorrado,
   rutaDeCategoria,
   tituloDeDevolucion,
   type DatosDeMovimientos,
@@ -190,7 +191,8 @@ export function ListaDeMovimientos({
         cuenta: nombreCuenta,
         foto: cuenta?.foto,
         rubro: rubroDe(m.categoriaId),
-        buscable: plano([m.comercio, ruta.texto, nombreCuenta, m.nota].filter(Boolean).join(' ')),
+        // «devolución» finds the refunds.
+        buscable: plano([devolucion, m.comercio, ruta.texto, nombreCuenta, m.nota].filter(Boolean).join(' ')),
       }
     })
 
@@ -387,7 +389,12 @@ export function ListaDeMovimientos({
                           alVerFactura && l.fila.reciboId ? () => alVerFactura(l.fila, l.titulo) : undefined
                         }
                         alDuplicar={() => alDuplicar(l.fila)}
-                        alBorrar={() => alBorrar(l.fila)}
+                        alBorrar={async () => {
+                          // The server does not know refunds: the web keeps their rules.
+                          const problema = problemaDeBorrado(l.fila)
+                          if (problema) throw new Error(problema)
+                          await alBorrar(l.fila)
+                        }}
                       />
                     )}
                   </li>

@@ -1855,3 +1855,78 @@ describe('seeing the receipt of a movement', () => {
     expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Duplicar', 'Borrar'])
   })
 })
+
+describe('refunds in the list and the panel', () => {
+  const vivo = { tipo: 'income', anulada: false, borrada: false }
+  // The TV: $4.000.000 on the card, $300.000 given back.
+  const conDevolucion: DatosDeMovimientos = {
+    ...datos,
+    movimientos: [
+      {
+        id: 'tv', tipo: 'expense', monto: 4000000, fecha: '2026-10-05T15:00:00Z', cuentaId: 'tc', categoriaId: 'aseo', rubroId: 'hogar',
+        comercio: 'TV', nota: null, devoluciones: [{ id: 'd1', monto: 300000, ...vivo }],
+      },
+      {
+        id: 'd1', tipo: 'income', monto: 300000, fecha: '2026-10-20T15:00:00Z', cuentaId: 'tc', categoriaId: 'aseo', rubroId: 'hogar',
+        comercio: 'TV', nota: 'Llegó rayado',
+        reversa: { tipo: 'expense', anulada: false, borrada: false, comercio: 'TV', nota: null, id: 'tv', monto: 4000000, devoluciones: [{ id: 'd1', monto: 300000, ...vivo }] },
+      },
+    ],
+  }
+  const lista = () => screen.findByRole('region', { name: 'Movimientos de octubre' })
+  const filas = (l: HTMLElement) => within(l).getAllByRole('listitem')
+
+  it('the search finds refunds by «devolución»', async () => {
+    montar(movimientos(undefined, conDevolucion))
+    const l = await lista()
+    await userEvent.type(within(l).getByRole('searchbox', { name: 'Buscar movimientos' }), 'devolucion')
+    expect(filas(l)).toHaveLength(1)
+    expect(filas(l)[0]).toHaveTextContent('Devolución · TV')
+  })
+
+  it('a refund corrects only amount, date and note, within what is left to give back', async () => {
+    const m = movimientos(undefined, conDevolucion)
+    montar(m)
+    await userEvent.click(await within(await lista()).findByRole('button', { name: /^(?!Más acciones).*Devolución · TV/ }))
+    const p = panel()
+    expect(within(p).queryByRole('searchbox', { name: 'Buscar categoría' })).toBeNull()
+    expect(within(p).queryByRole('button', { name: 'Otra…' })).toBeNull()
+    expect(within(p).queryByLabelText('Comercio')).toBeNull()
+    expect(within(p).getByText(/la cuenta y la categoría son las de la compra/)).toBeInTheDocument()
+
+    const valor = within(p).getByLabelText('Valor')
+    await userEvent.clear(valor)
+    await userEvent.type(valor, '4100000')
+    await userEvent.click(within(p).getByRole('button', { name: 'Guardar cambios' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent('La devolución no puede pasar de lo que falta por devolver ($4.000.000)')
+    expect(m.ejecutar).not.toHaveBeenCalled()
+
+    await userEvent.clear(valor)
+    await userEvent.type(valor, '400000')
+    await userEvent.click(within(p).getByRole('button', { name: 'Guardar cambios' }))
+    expect(m.ejecutar).toHaveBeenCalledWith('cambiar_monto', { p_id: 'd1', p_amount: 400000 })
+  })
+
+  it('a refunded purchase keeps its account and category, and is not deleted', async () => {
+    const m = movimientos(undefined, conDevolucion)
+    montar(m)
+    const l = await lista()
+    await userEvent.click(await within(l).findByRole('button', { name: /Más acciones de TV/ }))
+    const menu = screen.getByRole('menu')
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Borrar' }))
+    await userEvent.click(within(menu).getByRole('button', { name: 'Sí, borrar' }))
+    expect(await within(menu).findByRole('alert')).toHaveTextContent('Primero borra sus devoluciones')
+    expect(m.ejecutar).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(within(l).getByRole('button', { name: /^(?!Más acciones)TV/ }))
+    const p = panel()
+    expect(within(p).queryByRole('button', { name: 'Otra…' })).toBeNull()
+    expect(within(p).queryByRole('searchbox', { name: 'Buscar categoría' })).toBeNull()
+    expect(within(p).getByText(/tiene devoluciones/)).toBeInTheDocument()
+    await userEvent.click(within(p).getByRole('button', { name: 'Borrar' }))
+    await userEvent.click(within(p).getByRole('button', { name: 'Sí, borrar' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Primero borra sus devoluciones')
+    expect(m.ejecutar).not.toHaveBeenCalled()
+  })
+})
