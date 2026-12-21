@@ -300,6 +300,15 @@ describe('correcting and deleting refunds and refunded purchases', () => {
     expect(problemaDeBorrado(enEfectivo, cuentas)).toBeNull()
   })
 
+  it('a refund or refunded purchase without category still corrects its note', () => {
+    const d = devolucion({ categoriaId: null })
+    expect(problemaDeCorreccion(d, editar(d, { nota: 'Garantía' }), cuentas)).toBeNull()
+    expect(cambiosDe(d, editar(d, { nota: 'Garantía' })).map((l) => l.funcion)).toEqual(['cambiar_nota'])
+    const tv = fila({ id: 'tv', categoriaId: null, monto: 4000000, devoluciones: [hija('d1', 300000)] })
+    expect(problemaDeCorreccion(tv, editar(tv, { nota: 'Garantía' }), cuentas)).toBeNull()
+    expect(cambiosDe(tv, editar(tv, { nota: 'Garantía' })).map((l) => l.funcion)).toEqual(['cambiar_nota'])
+  })
+
   it('reads the purchase amount, its refunds and its plan from the embed', () => {
     expect(
       compraDe({

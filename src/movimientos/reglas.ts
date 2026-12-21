@@ -305,7 +305,7 @@ export interface Edicion {
 export function cambiosDe(original: FilaDeMovimiento, editado: Edicion): Llamada[] {
   const p_id = original.id
   const llamadas: Llamada[] = []
-  if (editado.categoriaId !== original.categoriaId) {
+  if (cambiaCategoria(original, editado)) {
     llamadas.push({ funcion: 'cambiar_categoria', params: { p_id, p_category_id: editado.categoriaId } })
   }
   if (editado.cuentaId !== original.cuentaId) {
@@ -424,6 +424,15 @@ export function topeDeDevolucion(m: FilaDeMovimiento): number | null {
   return compra.monto - sumaDe(otras)
 }
 
+/**
+ * Whether a correction changes the category. The form keeps "no category"
+ * as `''` and the row as `null`: both sides are normalized, or a row
+ * without category always looks changed.
+ */
+function cambiaCategoria(original: FilaDeMovimiento, editado: Edicion): boolean {
+  return (editado.categoriaId || null) !== (original.categoriaId || null)
+}
+
 /** Whether [m] lives in a credit card account. */
 function enTarjeta(m: FilaDeMovimiento, cuentas: Cuenta[]): boolean {
   return cuentas.find((c) => c.id === m.cuentaId)?.tipo === 'credit_card'
@@ -453,7 +462,7 @@ export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicio
   const limpio = (t: string | null | undefined) => (t ?? '').trim().replace(/\s+/g, ' ')
   if (esDevolucion(original)) {
     const comercioCambia = editado.comercio !== undefined && limpio(editado.comercio) !== limpio(original.comercio)
-    if (editado.categoriaId !== original.categoriaId || editado.cuentaId !== original.cuentaId || comercioCambia) {
+    if (cambiaCategoria(original, editado) || editado.cuentaId !== original.cuentaId || comercioCambia) {
       return SOLO_MONTO_FECHA_Y_NOTA
     }
     const cambiaMontoOFecha = editado.monto !== original.monto || editado.dia !== diaDe(original.fecha)
@@ -470,7 +479,7 @@ export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicio
   const devuelto = devueltoDe(original)
   if (devuelto <= 0) return null
   if (editado.cuentaId !== original.cuentaId) return CUENTA_DE_COMPRA_CON_DEVOLUCIONES
-  if (editado.categoriaId !== original.categoriaId) return CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES
+  if (cambiaCategoria(original, editado)) return CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES
   if (editado.monto < devuelto) return `El monto no puede bajar de lo devuelto (${dinero(devuelto)})`
   return null
 }
