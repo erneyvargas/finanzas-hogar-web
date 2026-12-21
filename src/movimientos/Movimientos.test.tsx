@@ -1946,4 +1946,9 @@ describe('refunds in the list and the panel', () => {
     expect(m.ejecutar).not.toHaveBeenCalled()
   })
 
+  it('a refund offers no Duplicar in its panel', async () => {
+    montar(movimientos(undefined, conDevolucion()))
+    await userEvent.click(await within(await lista()).findByRole('button', { name: /^(?!Más acciones).*Devolución · TV/ }))
+    expect(within(panel()).queryByRole('button', { name: 'Duplicar' })).toBeNull()
+  })
 })

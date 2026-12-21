@@ -848,7 +848,8 @@ export function Panel({
             <button type="submit" className="guardar" disabled={guardando}>
               {corrigiendo ? 'Guardar cambios' : textoDeGuardar(tipo, leerMonto(montoTexto))}
             </button>
-            {corrigiendo && alDuplicar && base && (
+            {/* A copy of a refund would be loose income: not linked to its purchase. */}
+            {corrigiendo && alDuplicar && base && !devolucion && (
               <button type="button" className="secundario" disabled={guardando} onClick={() => alDuplicar(base)}>
                 Duplicar
               </button>
