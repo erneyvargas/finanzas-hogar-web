@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { limitesDelMes, moverMes, type Categoria, type Movimiento, type Parte } from './calculo'
+import { compraDe, SELECT_DE_LA_COMPRA } from '../movimientos/reglas'
 import { periodoDe, presupuestosDelMes, type FilaDePresupuesto, type Presupuestos } from './presupuestos'
 
 /** Supabase answers at most 1000 rows per request; this reads them all. */
@@ -80,7 +81,7 @@ export async function cargarTablero(
     todas((a, b) =>
       sb
         .from('transactions')
-        .select('id, kind, amount, occurred_at, rubro_id, category_l2_id, voided, cuenta:accounts!account_id(type), contra:accounts!counter_account_id(type)')
+        .select(`id, kind, amount, occurred_at, rubro_id, category_l2_id, voided, cuenta:accounts!account_id(type), contra:accounts!counter_account_id(type), ${SELECT_DE_LA_COMPRA}`)
         .eq('household_id', hogarId)
         .is('deleted_at', null)
         .in('kind', ['expense', 'income', 'debt_payment', 'transfer'])
@@ -120,6 +121,7 @@ export async function cargarTablero(
       anulado: m.voided === true,
       tipoDeCuenta: (m.cuenta as { type?: string } | null)?.type ?? null,
       tipoDeContra: (m.contra as { type?: string } | null)?.type ?? null,
+      reversa: compraDe(m.reversa),
     })),
     partes: partes.map((p) => ({
       movimientoId: p.transaction_id,

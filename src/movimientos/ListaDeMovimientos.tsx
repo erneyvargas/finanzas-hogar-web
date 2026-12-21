@@ -8,7 +8,15 @@ import { FiltrosDelMes } from './FiltrosDelMes'
 import { MenuDeFila } from './MenuDeFila'
 import { BusquedaEnTodo } from './BusquedaEnTodo'
 import type { ConsultaEnTodo } from './fuente'
-import { rutaDeCategoria, type DatosDeMovimientos, type FilaDeMovimiento } from './reglas'
+import {
+  cuentaComoIngreso,
+  esDevolucion,
+  gastoNeto,
+  rutaDeCategoria,
+  tituloDeDevolucion,
+  type DatosDeMovimientos,
+  type FilaDeMovimiento,
+} from './reglas'
 
 /**
  * The account's face: its photo when it has one, else its initials on a
@@ -64,12 +72,20 @@ const FILTROS: { id: Filtro; nombre: string }[] = [
   { id: 'income', nombre: 'Ingresos' },
 ]
 
-/** `−$7.600 · +$100.000`, leaving out a side that is zero. */
+/**
+ * `−$7.600 · +$100.000`, leaving out a side that is zero. Refunds can leave
+ * the spending below zero: then it shows with `+`, still as spending.
+ */
 function sumas(gastos: number, ingresos: number) {
   return (
     <>
-      {gastos > 0 && <b className="gasto num">−{dinero(gastos)}</b>}
-      {gastos > 0 && ingresos > 0 && ' · '}
+      {gastos !== 0 && (
+        <b className="gasto num">
+          {gastos > 0 ? '−' : '+'}
+          {dinero(Math.abs(gastos))}
+        </b>
+      )}
+      {gastos !== 0 && ingresos > 0 && ' · '}
       {ingresos > 0 && <b className="ingreso num">+{dinero(ingresos)}</b>}
     </>
   )
@@ -156,14 +172,16 @@ export function ListaDeMovimientos({
       // below. Without a merchant the note, then the category, is the title.
       const nota = m.nota?.trim() || null
       const comercio = m.comercio?.trim() || null
-      const titulo = comercio || nota || hoja
+      // A refund says which purchase it gives back: «Devolución · TV».
+      const devolucion = tituloDeDevolucion(m, datos.categorias)
+      const titulo = devolucion ?? (comercio || nota || hoja)
       // Without "General", a level that repeats the one above, or the title itself.
       const camino = sinPersona
         .filter((p, i) => p !== 'General' && p !== sinPersona[i - 1] && p !== titulo)
         .join(' › ')
       const cuenta = cuentas.get(m.cuentaId)
       const nombreCuenta = cuenta?.nombre ?? 'Cuenta'
-      const detalle = [comercio && nota ? nota : null, camino, persona, nombreCuenta].filter(Boolean).join(' · ')
+      const detalle = [(comercio || devolucion) && nota ? nota : null, camino, persona, nombreCuenta].filter(Boolean).join(' · ')
       return {
         fila: m,
         titulo,
@@ -177,9 +195,10 @@ export function ListaDeMovimientos({
     })
 
   const buscado = plano(busqueda.trim())
-  const porTipoYBusqueda = lineas.filter(
-    (l) => (filtro === 'todos' || l.fila.tipo === filtro) && (!buscado || l.buscable.includes(buscado)),
-  )
+  // A refund is listed with the expenses it lowers, never with the income.
+  const deTipo = (f: FilaDeMovimiento) =>
+    filtro === 'todos' || (filtro === 'income' ? cuentaComoIngreso(f) : f.tipo === 'expense' || esDevolucion(f))
+  const porTipoYBusqueda = lineas.filter((l) => deTipo(l.fila) && (!buscado || l.buscable.includes(buscado)))
   // Each part of the panel counts with the other filters, never its own:
   // the calendar shades by the checked rubros, the totals by the chosen days.
   const porCategoria = porTipoYBusqueda.filter((l) => pasaLaSeleccion(seleccion, l.fila.categoriaId, datos.categorias))
@@ -187,16 +206,18 @@ export function ListaDeMovimientos({
 
   const gastoPorDia = new Map<string, number>()
   for (const l of porCategoria) {
-    if (l.fila.tipo !== 'expense') continue
+    const gasto = gastoNeto(l.fila)
+    if (gasto === 0) continue
     const dia = diaDe(l.fila.fecha)
-    gastoPorDia.set(dia, (gastoPorDia.get(dia) ?? 0) + l.fila.monto)
+    gastoPorDia.set(dia, (gastoPorDia.get(dia) ?? 0) + gasto)
   }
   const porId = new Map(datos.categorias.map((c) => [c.id, c]))
   const totales = new Map<string, number>()
   for (const l of porTipoYBusqueda) {
-    if (l.fila.tipo !== 'expense' || !dentroDelRango(rango, diaDe(l.fila.fecha))) continue
+    const gasto = gastoNeto(l.fila)
+    if (gasto === 0 || !dentroDelRango(rango, diaDe(l.fila.fecha))) continue
     for (let c = l.fila.categoriaId ? porId.get(l.fila.categoriaId) : undefined, n = 0; c && n < 5; c = c.padreId ? porId.get(c.padreId) : undefined, n++) {
-      totales.set(c.id, (totales.get(c.id) ?? 0) + l.fila.monto)
+      totales.set(c.id, (totales.get(c.id) ?? 0) + gasto)
     }
   }
   // One removable chip per active filter: the days, then each rubro or
@@ -214,8 +235,9 @@ export function ListaDeMovimientos({
     nueva.delete(id)
     setSeleccion(nueva)
   }
-  const total = (xs: Linea[], tipo: FilaDeMovimiento['tipo']) =>
-    xs.filter((l) => l.fila.tipo === tipo).reduce((a, l) => a + l.fila.monto, 0)
+  // Spending nets the refunds out; income leaves them out.
+  const gastado = (xs: Linea[]) => xs.reduce((a, l) => a + gastoNeto(l.fila), 0)
+  const ingresado = (xs: Linea[]) => xs.filter((l) => cuentaComoIngreso(l.fila)).reduce((a, l) => a + l.fila.monto, 0)
 
   const dias: { dia: string; lineas: Linea[] }[] = []
   for (const l of visibles) {
@@ -287,7 +309,7 @@ export function ListaDeMovimientos({
                 {visibles.length} {visibles.length === 1 ? 'movimiento' : 'movimientos'}
               </span>
               {visibles.length > 0 && ' · '}
-              {sumas(total(visibles, 'expense'), total(visibles, 'income'))}
+              {sumas(gastado(visibles), ingresado(visibles))}
             </p>
             {/* The button says the order in use; clicking flips it. */}
             <button type="button" className="orden" onClick={() => setRecientesPrimero(!recientesPrimero)}>
@@ -325,7 +347,7 @@ export function ListaDeMovimientos({
                   {tituloDelDia(d.dia)}
                   {festivoDe(d.dia) && <span className="festivo-nombre"> · {festivoDe(d.dia)}</span>}
                 </span>
-                <span className="num">{sumas(total(d.lineas, 'expense'), total(d.lineas, 'income'))}</span>
+                <span className="num">{sumas(gastado(d.lineas), ingresado(d.lineas))}</span>
               </h3>
               <ul>
                 {d.lineas.map((l) => (

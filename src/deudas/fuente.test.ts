@@ -50,6 +50,10 @@ describe('where the debt plan reads', () => {
         // The yield written into a savings account is not available money
         // (phone repo, odd/tasks/rendimiento-de-ahorros.md S4).
         { kind: 'income', amount: 7347.49, rubro_id: null, cuenta: { type: 'savings' } },
+        // A refund on the card lowers spending; it is not income (devoluciones).
+        { kind: 'income', amount: 300000, rubro_id: 'hogar', cuenta: { type: 'credit_card' }, reversa: { kind: 'expense', voided: false, deleted_at: null } },
+        // A migration correction to a voided original stays income.
+        { kind: 'income', amount: 600000, rubro_id: null, cuenta: { type: 'debit' }, reversa: { kind: 'expense', voided: true, deleted_at: null } },
       ],
     }
     const rpc = vi.fn(async () => ({ data: -124754493, error: null }))
@@ -63,6 +67,7 @@ describe('where the debt plan reads', () => {
       { id: 'pertuz', nombre: 'Pertuz', saldo: 800000, tasaMensual: 0, minimo: 0, cargoFijo: 0, capitaliza: false },
       { id: 'tv', nombre: 'TV', saldo: 900000, tasaMensual: 0, minimo: 100000, cargoFijo: 0, capitaliza: false },
     ])
-    expect(datos.sobrante).toBe(1200000)
+    // (9000000 + 600000 − (5400000 − 300000)) / 3
+    expect(datos.sobrante).toBe(1500000)
   })
 })

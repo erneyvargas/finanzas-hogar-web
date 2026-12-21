@@ -1,4 +1,5 @@
 import { v5 as uuidv5 } from 'uuid'
+import { esDevolucion, type CompraDevuelta } from '../movimientos/reglas'
 
 /**
  * The month dashboard numbers, with the same rules as the phone app
@@ -9,6 +10,8 @@ import { v5 as uuidv5 } from 'uuid'
  * - A split invoice counts each part in its own rubro, never the whole
  *   in the parent's (`sqlPlataRepartida`).
  * - The balance adjustment rubro is left out (`sqlSinAjustes`).
+ * - A refund ([esDevolucion]) subtracts from its purchase's rubro in the
+ *   refund's month and never counts as income (`sqlGastoNeto`).
  * - Months are Bogotá months (UTC-5, no daylight saving).
  */
 
@@ -26,6 +29,8 @@ export interface Movimiento {
   tipoDeCuenta?: string | null
   /** Type of a transfer's destination account; absent when unknown. */
   tipoDeContra?: string | null
+  /** The row its `reversal_of` points to; see [esDevolucion]. */
+  reversa?: CompraDevuelta | null
 }
 
 /**
@@ -181,7 +186,10 @@ interface Linea {
   categoriaId: string | null
 }
 
-/** Expense money split by part, without voided or adjustment lines. */
+/**
+ * Expense money split by part, without voided or adjustment lines. A
+ * refund enters with its amount (or its parts) negative.
+ */
 function lineasDeGasto(
   movimientos: Movimiento[],
   partes: Parte[],
@@ -196,7 +204,8 @@ function lineasDeGasto(
 
   const lineas: Linea[] = []
   for (const m of movimientos) {
-    if (m.tipo !== 'expense' || m.anulado) continue
+    const signo = m.tipo === 'expense' && !m.anulado ? 1 : esDevolucion(m) ? -1 : 0
+    if (signo === 0) continue
     const mes = mesDe(m.fecha)
     const dia = Number(diaDe(m.fecha).slice(8))
     const suyas = partesDe.get(m.id)
@@ -205,7 +214,7 @@ function lineasDeGasto(
       : [{ monto: m.monto, rubroId: m.rubroId, categoriaId: m.categoriaId }]
     for (const f of fuente) {
       if (f.rubroId === ajuste) continue
-      lineas.push({ mes, dia, ...f })
+      lineas.push({ mes, dia, ...f, monto: signo * f.monto })
     }
   }
   return lineas
@@ -253,7 +262,7 @@ export function resumenDelMes(entrada: {
 
   const ingresos = sumar(
     movimientos
-      .filter((m) => m.tipo === 'income' && !m.anulado && m.rubroId !== ajuste && entraADisponible(m))
+      .filter((m) => m.tipo === 'income' && !m.anulado && !esDevolucion(m) && m.rubroId !== ajuste && entraADisponible(m))
       .filter((m) => mesDe(m.fecha) === mes)
       .map((m) => m.monto),
   )

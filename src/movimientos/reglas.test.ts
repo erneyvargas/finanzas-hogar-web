@@ -3,8 +3,13 @@ import {
   ErrorDelServidor,
   cambiosDe,
   categoriasPara,
+  compraDe,
+  cuentaComoIngreso,
   cuentasPara,
+  esDevolucion,
   fechaParaServidor,
+  gastoNeto,
+  tituloDeDevolucion,
   masUsadas,
   rutaDeCategoria,
   traducirError,
@@ -147,5 +152,52 @@ describe('server errors', () => {
     const e = traducirError({ code: '23505', message: 'duplicate key value violates unique constraint' })
     expect(e.codigo).toBe('ya_existe')
     expect(e.message).toBe('No se pudo guardar. Intenta de nuevo en un momento.')
+  })
+})
+
+describe('refunds (devoluciones)', () => {
+  const tv = { tipo: 'expense', anulada: false, borrada: false, comercio: 'TV', nota: null }
+  const devolucion = (parcial: Partial<FilaDeMovimiento> = {}) =>
+    fila({ id: 'd1', tipo: 'income', monto: 300000, comercio: 'TV', reversa: tv, ...parcial })
+
+  it('an income whose reversal_of points to a live expense is a refund', () => {
+    expect(esDevolucion(devolucion())).toBe(true)
+  })
+
+  it('a migration correction pointing to a voided or deleted original stays income', () => {
+    expect(esDevolucion(devolucion({ reversa: { ...tv, anulada: true } }))).toBe(false)
+    expect(esDevolucion(devolucion({ reversa: { ...tv, borrada: true } }))).toBe(false)
+    expect(cuentaComoIngreso(devolucion({ reversa: { ...tv, anulada: true } }))).toBe(true)
+  })
+
+  it('only an income pointing to an expense is a refund', () => {
+    expect(esDevolucion(devolucion({ reversa: { ...tv, tipo: 'income' } }))).toBe(false)
+    expect(esDevolucion(devolucion({ tipo: 'expense' }))).toBe(false)
+    expect(esDevolucion(devolucion({ reversa: null }))).toBe(false)
+    expect(esDevolucion(fila({ tipo: 'income' }))).toBe(false)
+  })
+
+  it('a refund subtracts from spending and never counts as income', () => {
+    expect(gastoNeto(devolucion())).toBe(-300000)
+    expect(cuentaComoIngreso(devolucion())).toBe(false)
+    expect(gastoNeto(fila({ monto: 5000 }))).toBe(5000)
+    expect(gastoNeto(fila({ tipo: 'income' }))).toBe(0)
+    expect(cuentaComoIngreso(fila({ tipo: 'income' }))).toBe(true)
+  })
+
+  it('is listed as «Devolución · {purchase title}»', () => {
+    expect(tituloDeDevolucion(devolucion({ nota: 'Llegó rayado' }), categorias)).toBe('Devolución · TV')
+    // Without a merchant: the purchase note, then its category.
+    expect(tituloDeDevolucion(devolucion({ reversa: { ...tv, comercio: null, nota: 'Nevera' } }), categorias)).toBe('Devolución · Nevera')
+    expect(tituloDeDevolucion(devolucion({ reversa: { ...tv, comercio: null } }), categorias)).toBe('Devolución · Frutas y verduras')
+    expect(tituloDeDevolucion(fila({}), categorias)).toBeNull()
+  })
+
+  it('reads the embedded purchase as PostgREST returns it', () => {
+    expect(compraDe({ kind: 'expense', voided: false, deleted_at: null, merchant_name: 'TV', note: null })).toEqual(tv)
+    expect(compraDe([{ kind: 'expense', voided: null, deleted_at: '2026-12-01', merchant_name: null, note: 'x' }])).toEqual({
+      tipo: 'expense', anulada: false, borrada: true, comercio: null, nota: 'x',
+    })
+    expect(compraDe(null)).toBeNull()
   })
 })

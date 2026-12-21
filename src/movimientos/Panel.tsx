@@ -20,6 +20,7 @@ import {
   cambiosDe,
   cuentasPara,
   fechaParaServidor,
+  gastoNeto,
   leerMonto,
   masUsadas,
   rutaDeCategoria,
@@ -419,8 +420,9 @@ export function Panel({
     const gastado =
       monto +
       datos.movimientos
-        .filter((m) => m.tipo === 'expense' && m.rubroId === rubro.id && diaDe(m.fecha).startsWith(mes))
-        .reduce((s, m) => s + m.monto, 0)
+        // A refund in the rubro this month gives back what it took.
+        .filter((m) => m.rubroId === rubro.id && diaDe(m.fecha).startsWith(mes))
+        .reduce((s, m) => s + gastoNeto(m), 0)
     if (gastado > tope) return ` · te pasaste ${dinero(gastado - tope)} del presupuesto de ${rubro.nombre}`
     const usado = Math.floor((gastado / tope) * 100)
     return usado >= 80 ? ` · llevas ${usado}% del presupuesto de ${rubro.nombre}` : ''

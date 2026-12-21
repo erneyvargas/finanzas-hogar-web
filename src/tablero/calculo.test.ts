@@ -234,3 +234,81 @@ describe('spending by category', () => {
     ])
   })
 })
+
+describe('refunds (devoluciones)', () => {
+  const tv = { tipo: 'expense', anulada: false, borrada: false, comercio: 'TV', nota: null }
+  const compra = () => mov({ id: 'tv', monto: 2000000, fecha: '2026-09-15T15:00:00Z', rubroId: 'hogar', categoriaId: 'h-mercado' })
+  const devolucion = (p: Partial<Movimiento> = {}): Movimiento => ({
+    ...mov({ id: 'dev', tipo: 'income', monto: 500000, fecha: '2026-10-08T15:00:00Z', rubroId: 'hogar', categoriaId: 'h-mercado', tipoDeCuenta: 'credit_card' }),
+    reversa: tv,
+    ...p,
+  })
+  const base = { partes: [], categorias: cats, mes: '2026-10', hogarId: HOGAR }
+
+  it('subtracts the refund from its rubro and category in the refund month', () => {
+    const r = resumenDelMes({
+      ...base,
+      movimientos: [compra(), mov({ monto: 800000, fecha: '2026-10-02T15:00:00Z', rubroId: 'hogar', categoriaId: 'h-mercado' }), devolucion()],
+    })
+    expect(r.gastado).toBe(300000)
+    expect(r.porRubroDelMes.find((x) => x.id === 'hogar')?.total).toBe(300000)
+    expect(r.porCategoria.find((x) => x.id === 'h-mercado')?.total).toBe(300000)
+    // The purchase month keeps the whole purchase.
+    expect(r.meses.find((m) => m.mes === '2026-09')?.porRubro.hogar).toBe(2000000)
+    expect(r.meses.find((m) => m.mes === '2026-10')?.porRubro.hogar).toBe(300000)
+  })
+
+  it('a refund alone leaves its rubro negative', () => {
+    const r = resumenDelMes({ ...base, movimientos: [compra(), devolucion()] })
+    expect(r.porRubroDelMes.find((x) => x.id === 'hogar')?.total).toBe(-500000)
+    expect(r.gastado).toBe(-500000)
+  })
+
+  it('a refund never counts as income, not even into a debit account', () => {
+    const r = resumenDelMes({
+      ...base,
+      movimientos: [
+        compra(),
+        devolucion(),
+        devolucion({ id: 'dev2', tipoDeCuenta: 'debit' }),
+        mov({ tipo: 'income', monto: 9000000, fecha: '2026-10-01T15:00:00Z', tipoDeCuenta: 'debit' }),
+      ],
+    })
+    expect(r.ingresos).toBe(9000000)
+  })
+
+  it('a correction pointing to a voided expense stays ordinary income and spends nothing', () => {
+    const r = resumenDelMes({
+      ...base,
+      movimientos: [devolucion({ tipoDeCuenta: 'debit', reversa: { ...tv, anulada: true } })],
+    })
+    expect(r.ingresos).toBe(500000)
+    expect(r.gastado).toBe(0)
+  })
+
+  it('a split refund subtracts each of its parts in its own rubro', () => {
+    const r = resumenDelMes({
+      ...base,
+      movimientos: [devolucion()],
+      partes: [
+        { movimientoId: 'dev', monto: 400000, rubroId: 'hogar', categoriaId: 'h-mercado' },
+        { movimientoId: 'dev', monto: 100000, rubroId: 'karen', categoriaId: 'k-salud' },
+      ],
+    })
+    expect(r.porRubroDelMes.find((x) => x.id === 'hogar')?.total).toBe(-400000)
+    expect(r.porRubroDelMes.find((x) => x.id === 'karen')?.total).toBe(-100000)
+  })
+
+  it('ordinary totals stay the same', () => {
+    const r = resumenDelMes({
+      ...base,
+      movimientos: [
+        mov({ monto: 100000, fecha: '2026-10-05T15:00:00Z' }),
+        mov({ tipo: 'income', monto: 2000000, fecha: '2026-10-01T15:00:00Z', tipoDeCuenta: 'debit' }),
+      ],
+    })
+    expect(r.gastado).toBe(100000)
+    expect(r.ingresos).toBe(2000000)
+    expect(r.cuantosGastos).toBe(1)
+  })
+})

@@ -52,6 +52,78 @@ export interface FilaDeMovimiento {
   reciboId?: string | null
   /** Registered without network and still on this device: not on the server yet. */
   pendiente?: boolean
+  /** The row its `reversal_of` points to, when it has one. See [esDevolucion]. */
+  reversa?: CompraDevuelta | null
+}
+
+/**
+ * The row an income's `reversal_of` points to, as the embed
+ * [SELECT_DE_LA_COMPRA] brings it: the purchase when the income is a refund.
+ */
+export interface CompraDevuelta {
+  /** Its `kind`. */
+  tipo: string
+  anulada: boolean
+  borrada: boolean
+  comercio: string | null
+  nota: string | null
+}
+
+/**
+ * What every query adds to read refunds. `reversal_of` is a self foreign
+ * key: naming the column as the embed gives the many-to-one (the purchase);
+ * `transactions!reversal_of` would give the refunds of each row instead.
+ */
+export const SELECT_DE_LA_COMPRA = 'reversa:reversal_of(kind, voided, deleted_at, merchant_name, note)'
+
+/** The embedded row of [SELECT_DE_LA_COMPRA] as [CompraDevuelta]; `null` when there is none. */
+export function compraDe(cruda: unknown): CompraDevuelta | null {
+  const c = (Array.isArray(cruda) ? cruda[0] : cruda) as
+    | { kind?: string; voided?: boolean | null; deleted_at?: string | null; merchant_name?: string | null; note?: string | null }
+    | null
+    | undefined
+  if (!c) return null
+  return {
+    tipo: c.kind ?? '',
+    anulada: c.voided === true,
+    borrada: c.deleted_at != null,
+    comercio: c.merchant_name ?? null,
+    nota: c.note ?? null,
+  }
+}
+
+/**
+ * A refund (devolución): a live income whose `reversal_of` points to a live
+ * expense, the purchase. An income pointing to a voided or deleted row is a
+ * correction of the three-groups migration and stays ordinary income. Same
+ * rule as the phone's `sqlEsDevolucion`; it is the only way the web asks it.
+ */
+export function esDevolucion(m: { tipo: string; anulado?: boolean; reversa?: CompraDevuelta | null }): boolean {
+  const c = m.reversa
+  return m.tipo === 'income' && m.anulado !== true && !!c && c.tipo === 'expense' && !c.anulada && !c.borrada
+}
+
+/** What a movement adds to spending: an expense its amount, a refund its amount negative, anything else 0. */
+export function gastoNeto(m: FilaDeMovimiento): number {
+  if (m.tipo === 'expense') return m.monto
+  return esDevolucion(m) ? -m.monto : 0
+}
+
+/** Whether a movement counts as income: never a refund. */
+export function cuentaComoIngreso(m: FilaDeMovimiento): boolean {
+  return m.tipo === 'income' && !esDevolucion(m)
+}
+
+/**
+ * «Devolución · TV» for a refund, `null` for anything else. The purchase's
+ * title: its merchant, else its note, else the category (the refund keeps
+ * the purchase's).
+ */
+export function tituloDeDevolucion(m: FilaDeMovimiento, categorias: CategoriaDeMovimiento[]): string | null {
+  if (!esDevolucion(m)) return null
+  const hoja = rutaDeCategoria(m.categoriaId, categorias).texto.split(' › ').filter((p) => p !== 'General').pop()
+  const compra = m.reversa?.comercio?.trim() || m.reversa?.nota?.trim() || hoja || 'compra'
+  return `Devolución · ${compra}`
 }
 
 /** Where a stored receipt can be seen: a short-lived signed link, and whether it is a PDF. */

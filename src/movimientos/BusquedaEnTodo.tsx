@@ -3,7 +3,7 @@ import { dinero, MESES } from '../core/formato'
 import { diaDe } from '../tablero/calculo'
 import { consultaPara } from './filtros'
 import { LIMITE_DE_BUSQUEDA, type ConsultaEnTodo } from './fuente'
-import { rutaDeCategoria, type DatosDeMovimientos, type FilaDeMovimiento } from './reglas'
+import { gastoNeto, rutaDeCategoria, tituloDeDevolucion, type DatosDeMovimientos, type FilaDeMovimiento } from './reglas'
 
 /** `12 oct 2025` */
 function fechaLarga(fecha: string) {
@@ -79,11 +79,14 @@ export function BusquedaEnTodo({
     )
   }
   const nombreDe = (m: FilaDeMovimiento) => {
+    const devolucion = tituloDeDevolucion(m, datos.categorias)
+    if (devolucion) return devolucion
     const hoja = rutaDeCategoria(m.categoriaId, datos.categorias).texto.split(' › ').filter((p) => p !== 'General').pop()
     return m.comercio?.trim() || m.nota?.trim() || hoja || 'Movimiento'
   }
   const cuenta = (id: string) => datos.cuentas.find((c) => c.id === id)?.nombre ?? 'Cuenta'
-  const gastado = estado.reduce((s, m) => s + (m.tipo === 'expense' ? m.monto : 0), 0)
+  // A refund lowers what was spent.
+  const gastado = estado.reduce((s, m) => s + gastoNeto(m), 0)
   return (
     <section className="en-otros-meses" aria-label="En otros meses">
       <h3>En otros meses</h3>

@@ -2,7 +2,7 @@ import { enlacesRecordados, recordarEnlaces } from '../core/fotosEnCache'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { limitesDelMes } from '../tablero/calculo'
 import { todas } from '../tablero/datos'
-import { traducirError, type DatosDeMovimientos, type EnlaceDeFactura, type FilaDeMovimiento, type FuncionDelServidor, type Tipo } from './reglas'
+import { compraDe, SELECT_DE_LA_COMPRA, traducirError, type DatosDeMovimientos, type EnlaceDeFactura, type FilaDeMovimiento, type FuncionDelServidor, type Tipo } from './reglas'
 
 /** What `ejecutar` can call: the movements' functions, plus the receipt ones (migrations 0046 and 0047). */
 export type FuncionQueSeEjecuta = FuncionDelServidor | 'registrar_movimiento_de_factura' | 'registrar_nomina_de_factura'
@@ -83,7 +83,7 @@ export function fuenteDeMovimientosDeSupabase(
       const hogarId = await hogar()
       const { data, error } = await sb
         .from('transactions')
-        .select('id, kind, amount, occurred_at, account_id, category_id, rubro_id, merchant_name, note, receipt_id')
+        .select(`id, kind, amount, occurred_at, account_id, category_id, rubro_id, merchant_name, note, receipt_id, ${SELECT_DE_LA_COMPRA}`)
         .eq('household_id', hogarId)
         .is('deleted_at', null)
         .not('voided', 'is', true)
@@ -105,6 +105,7 @@ export function fuenteDeMovimientosDeSupabase(
         comercio: m.merchant_name,
         nota: m.note,
         reciboId: m.receipt_id ?? null,
+        reversa: compraDe(m.reversa),
       }))
     },
     async cargar(mes) {
@@ -114,7 +115,7 @@ export function fuenteDeMovimientosDeSupabase(
         todas((a, b) =>
           sb
             .from('transactions')
-            .select('id, kind, amount, occurred_at, account_id, category_id, rubro_id, merchant_name, note, receipt_id')
+            .select(`id, kind, amount, occurred_at, account_id, category_id, rubro_id, merchant_name, note, receipt_id, ${SELECT_DE_LA_COMPRA}`)
             .eq('household_id', hogarId)
             .is('deleted_at', null)
             .not('voided', 'is', true)
@@ -171,6 +172,7 @@ export function fuenteDeMovimientosDeSupabase(
           comercio: m.merchant_name,
           nota: m.note,
           reciboId: m.receipt_id ?? null,
+          reversa: compraDe(m.reversa),
         })),
         historial: usados.map((u) => ({
           tipo: u.kind as Tipo,
