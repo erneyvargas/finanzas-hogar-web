@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 /**
  * The ⋮ button at the end of a movement row and its small menu:
- * Ver factura (when the movement has one), Duplicar, and Borrar with a confirmation inside the menu. Escape or a
+ * Ver factura (when the movement has one), Duplicar (when offered), and Borrar with a confirmation inside the menu. Escape or a
  * click outside closes it; a rejected delete shows its reason and stays.
  */
 export function MenuDeFila({
@@ -15,7 +15,8 @@ export function MenuDeFila({
   titulo: string
   /** Offers «Ver factura» first; only for a movement with a receipt. */
   alVerFactura?: () => void
-  alDuplicar: () => void
+  /** Offers «Duplicar»; left out for a refund, which only the phone registers. */
+  alDuplicar?: () => void
   alBorrar: () => Promise<void>
 }) {
   const [abierto, setAbierto] = useState(false)
@@ -113,16 +114,18 @@ export function MenuDeFila({
                   Ver factura
                 </button>
               )}
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  cerrar(false)
-                  alDuplicar()
-                }}
-              >
-                Duplicar
-              </button>
+              {alDuplicar && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    cerrar(false)
+                    alDuplicar()
+                  }}
+                >
+                  Duplicar
+                </button>
+              )}
               <button type="button" role="menuitem" className="borrar" onClick={() => setConfirmando(true)}>
                 Borrar
               </button>

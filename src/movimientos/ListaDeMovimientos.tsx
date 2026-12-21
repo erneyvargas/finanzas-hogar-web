@@ -388,7 +388,7 @@ export function ListaDeMovimientos({
                         alVerFactura={
                           alVerFactura && l.fila.reciboId ? () => alVerFactura(l.fila, l.titulo) : undefined
                         }
-                        alDuplicar={() => alDuplicar(l.fila)}
+                        alDuplicar={esDevolucion(l.fila) ? undefined : () => alDuplicar(l.fila)}
                         alBorrar={async () => {
                           // The server does not know refunds: the web keeps their rules.
                           const problema = problemaDeBorrado(l.fila, datos.cuentas)

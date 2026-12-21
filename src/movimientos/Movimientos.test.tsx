@@ -1942,7 +1942,7 @@ describe('refunds in the list and the panel', () => {
     expect(await within(p).findByRole('alert')).toHaveTextContent('Corrige esta devolución desde el celular.')
     await userEvent.click(within(p).getByRole('button', { name: 'Borrar' }))
     await userEvent.click(within(p).getByRole('button', { name: 'Sí, borrar' }))
-    expect(await within(p).findByRole('alert')).toHaveTextContent('Corrige esta devolución desde el celular.')
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Borra esta devolución desde el celular.')
     expect(m.ejecutar).not.toHaveBeenCalled()
   })
 
@@ -1950,5 +1950,17 @@ describe('refunds in the list and the panel', () => {
     montar(movimientos(undefined, conDevolucion()))
     await userEvent.click(await within(await lista()).findByRole('button', { name: /^(?!Más acciones).*Devolución · TV/ }))
     expect(within(panel()).queryByRole('button', { name: 'Duplicar' })).toBeNull()
+  })
+
+  it('a refund offers no Duplicar in its row menu, an ordinary movement still does', async () => {
+    montar(movimientos(undefined, conDevolucion()))
+    const l = await lista()
+    await userEvent.click(await within(l).findByRole('button', { name: /Más acciones de Devolución · TV/ }))
+    expect(within(l).queryByRole('menuitem', { name: 'Duplicar' })).toBeNull()
+    expect(within(l).getByRole('menuitem', { name: 'Borrar' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    const otra = within(l).getAllByRole('button', { name: /Más acciones de (?!Devolución)/ })[0]
+    await userEvent.click(otra)
+    expect(within(l).getByRole('menuitem', { name: 'Duplicar' })).toBeInTheDocument()
   })
 })

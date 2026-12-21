@@ -293,7 +293,7 @@ describe('correcting and deleting refunds and refunded purchases', () => {
     expect(problemaDeCorreccion(d, editar(d, { monto: 200000 }), cuentas)).toBe('Corrige esta devolución desde el celular.')
     expect(problemaDeCorreccion(d, editar(d, { dia: '2026-10-25' }), cuentas)).toBe('Corrige esta devolución desde el celular.')
     expect(problemaDeCorreccion(d, editar(d, { nota: 'Garantía' }), cuentas)).toBeNull()
-    expect(problemaDeBorrado(d, cuentas)).toBe('Corrige esta devolución desde el celular.')
+    expect(problemaDeBorrado(d, cuentas)).toBe('Borra esta devolución desde el celular.')
     // A refund on any other account keeps its web corrections.
     const enEfectivo = devolucion()
     expect(problemaDeCorreccion(enEfectivo, editar(enEfectivo, { monto: 200000, dia: '2026-10-25' }), cuentas)).toBeNull()

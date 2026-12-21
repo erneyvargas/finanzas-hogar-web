@@ -446,6 +446,8 @@ export const CUENTA_DE_COMPRA_CON_DEVOLUCIONES = 'Esta compra tiene devoluciones
  * does not watch income, so the web leaves them to the phone.
  */
 export const DEVOLUCION_EN_TARJETA = 'Corrige esta devolución desde el celular.'
+/** The same rule as [DEVOLUCION_EN_TARJETA], worded for a deletion. */
+export const BORRAR_DEVOLUCION_EN_TARJETA = 'Borra esta devolución desde el celular.'
 export const CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES =
   'Esta compra tiene devoluciones: cambia su categoría desde el celular, que también se la cambia a ellas.'
 
@@ -488,13 +490,13 @@ export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicio
  * Why a movement cannot be deleted from the web, or `null` when it can: a
  * purchase with live refunds goes after them; the full refund of a
  * deferred purchase is deleted from the phone, which turns the plan back on;
- * so is any card refund ([DEVOLUCION_EN_TARJETA]).
+ * so is any card refund ([BORRAR_DEVOLUCION_EN_TARJETA]).
  */
 export function problemaDeBorrado(m: FilaDeMovimiento, cuentas: Cuenta[]): string | null {
   if (devueltoDe(m) > 0) return 'Primero borra sus devoluciones'
   if (esDevolucion(m) && m.reversa?.diferida && m.monto === m.reversa.monto) {
     return 'Borra esta devolución desde el celular: también vuelve a activar las cuotas de la compra.'
   }
-  if (esDevolucion(m) && enTarjeta(m, cuentas)) return DEVOLUCION_EN_TARJETA
+  if (esDevolucion(m) && enTarjeta(m, cuentas)) return BORRAR_DEVOLUCION_EN_TARJETA
   return null
 }
