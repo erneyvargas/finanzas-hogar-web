@@ -1858,26 +1858,26 @@ describe('seeing the receipt of a movement', () => {
 
 describe('refunds in the list and the panel', () => {
   const vivo = { tipo: 'income', anulada: false, borrada: false }
-  // The TV: $4.000.000 on the card, $300.000 given back.
-  const conDevolucion: DatosDeMovimientos = {
+  // The TV: $4.000.000 paid in cash, $300.000 given back.
+  const conDevolucion = (cuentaId = 'efe'): DatosDeMovimientos => ({
     ...datos,
     movimientos: [
       {
-        id: 'tv', tipo: 'expense', monto: 4000000, fecha: '2026-10-05T15:00:00Z', cuentaId: 'tc', categoriaId: 'aseo', rubroId: 'hogar',
+        id: 'tv', tipo: 'expense', monto: 4000000, fecha: '2026-10-05T15:00:00Z', cuentaId, categoriaId: 'aseo', rubroId: 'hogar',
         comercio: 'TV', nota: null, devoluciones: [{ id: 'd1', monto: 300000, ...vivo }],
       },
       {
-        id: 'd1', tipo: 'income', monto: 300000, fecha: '2026-10-20T15:00:00Z', cuentaId: 'tc', categoriaId: 'aseo', rubroId: 'hogar',
+        id: 'd1', tipo: 'income', monto: 300000, fecha: '2026-10-20T15:00:00Z', cuentaId, categoriaId: 'aseo', rubroId: 'hogar',
         comercio: 'TV', nota: 'Llegó rayado',
         reversa: { tipo: 'expense', anulada: false, borrada: false, comercio: 'TV', nota: null, id: 'tv', monto: 4000000, devoluciones: [{ id: 'd1', monto: 300000, ...vivo }] },
       },
     ],
-  }
+  })
   const lista = () => screen.findByRole('region', { name: 'Movimientos de octubre' })
   const filas = (l: HTMLElement) => within(l).getAllByRole('listitem')
 
   it('the search finds refunds by «devolución»', async () => {
-    montar(movimientos(undefined, conDevolucion))
+    montar(movimientos(undefined, conDevolucion()))
     const l = await lista()
     await userEvent.type(within(l).getByRole('searchbox', { name: 'Buscar movimientos' }), 'devolucion')
     expect(filas(l)).toHaveLength(1)
@@ -1885,7 +1885,7 @@ describe('refunds in the list and the panel', () => {
   })
 
   it('a refund corrects only amount, date and note, within what is left to give back', async () => {
-    const m = movimientos(undefined, conDevolucion)
+    const m = movimientos(undefined, conDevolucion())
     montar(m)
     await userEvent.click(await within(await lista()).findByRole('button', { name: /^(?!Más acciones).*Devolución · TV/ }))
     const p = panel()
@@ -1908,7 +1908,7 @@ describe('refunds in the list and the panel', () => {
   })
 
   it('a refunded purchase keeps its account and category, and is not deleted', async () => {
-    const m = movimientos(undefined, conDevolucion)
+    const m = movimientos(undefined, conDevolucion())
     montar(m)
     const l = await lista()
     await userEvent.click(await within(l).findByRole('button', { name: /Más acciones de TV/ }))
@@ -1929,4 +1929,21 @@ describe('refunds in the list and the panel', () => {
     expect(await within(p).findByRole('alert')).toHaveTextContent('Primero borra sus devoluciones')
     expect(m.ejecutar).not.toHaveBeenCalled()
   })
+  it('a card refund corrects amount, date and deletion only from the phone', async () => {
+    const m = movimientos(undefined, conDevolucion('tc'))
+    montar(m)
+    const l = await lista()
+    await userEvent.click(await within(l).findByRole('button', { name: /^(?!Más acciones).*Devolución · TV/ }))
+    const p = panel()
+    const valor = within(p).getByLabelText('Valor')
+    await userEvent.clear(valor)
+    await userEvent.type(valor, '200000')
+    await userEvent.click(within(p).getByRole('button', { name: 'Guardar cambios' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Corrige esta devolución desde el celular.')
+    await userEvent.click(within(p).getByRole('button', { name: 'Borrar' }))
+    await userEvent.click(within(p).getByRole('button', { name: 'Sí, borrar' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Corrige esta devolución desde el celular.')
+    expect(m.ejecutar).not.toHaveBeenCalled()
+  })
+
 })

@@ -391,7 +391,7 @@ export function ListaDeMovimientos({
                         alDuplicar={() => alDuplicar(l.fila)}
                         alBorrar={async () => {
                           // The server does not know refunds: the web keeps their rules.
-                          const problema = problemaDeBorrado(l.fila)
+                          const problema = problemaDeBorrado(l.fila, datos.cuentas)
                           if (problema) throw new Error(problema)
                           await alBorrar(l.fila)
                         }}

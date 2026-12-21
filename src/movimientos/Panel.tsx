@@ -519,7 +519,7 @@ export function Panel({
     const monto = validar()
     if (monto === null || !base) return
     const edicion = { monto, categoriaId, cuentaId, dia, nota, comercio }
-    const problema = problemaDeCorreccion(base, edicion)
+    const problema = problemaDeCorreccion(base, edicion, datos.cuentas)
     if (problema) return setError(new ErrorDelServidor(problema, 'local'))
     const llamadas = cambiosDe(base, edicion)
     if (llamadas.length === 0) return alCerrar(huboCambios)
@@ -545,7 +545,7 @@ export function Panel({
 
   async function borrar() {
     if (!base) return
-    const problema = problemaDeBorrado(base)
+    const problema = problemaDeBorrado(base, datos.cuentas)
     if (problema) {
       setError(new ErrorDelServidor(problema, 'local'))
       setBorrando(false)

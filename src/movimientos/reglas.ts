@@ -424,8 +424,19 @@ export function topeDeDevolucion(m: FilaDeMovimiento): number | null {
   return compra.monto - sumaDe(otras)
 }
 
+/** Whether [m] lives in a credit card account. */
+function enTarjeta(m: FilaDeMovimiento, cuentas: Cuenta[]): boolean {
+  return cuentas.find((c) => c.id === m.cuentaId)?.tipo === 'credit_card'
+}
+
 export const SOLO_MONTO_FECHA_Y_NOTA = 'En una devolución solo se corrigen el monto, la fecha y la nota.'
 export const CUENTA_DE_COMPRA_CON_DEVOLUCIONES = 'Esta compra tiene devoluciones: no puede cambiar de cuenta.'
+/**
+ * A card refund's amount, date or deletion: the phone guards the card's
+ * closed statements (a refund inside one would unbalance it) and the server
+ * does not watch income, so the web leaves them to the phone.
+ */
+export const DEVOLUCION_EN_TARJETA = 'Corrige esta devolución desde el celular.'
 export const CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES =
   'Esta compra tiene devoluciones: cambia su categoría desde el celular, que también se la cambia a ellas.'
 
@@ -435,15 +446,18 @@ export const CATEGORIA_DE_COMPRA_CON_DEVOLUCIONES =
  * (devoluciones, «Ediciones»): a refund only changes amount (up to what is
  * left to give back, all of it for a deferred purchase), date and note; a
  * purchase with live refunds keeps its account and category, and its
- * amount cannot go below what was given back.
+ * amount cannot go below what was given back. A card refund changes amount
+ * and date only from the phone ([DEVOLUCION_EN_TARJETA]).
  */
-export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicion): string | null {
+export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicion, cuentas: Cuenta[]): string | null {
   const limpio = (t: string | null | undefined) => (t ?? '').trim().replace(/\s+/g, ' ')
   if (esDevolucion(original)) {
     const comercioCambia = editado.comercio !== undefined && limpio(editado.comercio) !== limpio(original.comercio)
     if (editado.categoriaId !== original.categoriaId || editado.cuentaId !== original.cuentaId || comercioCambia) {
       return SOLO_MONTO_FECHA_Y_NOTA
     }
+    const cambiaMontoOFecha = editado.monto !== original.monto || editado.dia !== diaDe(original.fecha)
+    if (cambiaMontoOFecha && enTarjeta(original, cuentas)) return DEVOLUCION_EN_TARJETA
     if (original.reversa?.diferida && original.reversa.monto != null && editado.monto !== original.reversa.monto) {
       return 'Una compra diferida solo se puede devolver completa'
     }
@@ -464,12 +478,14 @@ export function problemaDeCorreccion(original: FilaDeMovimiento, editado: Edicio
 /**
  * Why a movement cannot be deleted from the web, or `null` when it can: a
  * purchase with live refunds goes after them; the full refund of a
- * deferred purchase is deleted from the phone, which turns the plan back on.
+ * deferred purchase is deleted from the phone, which turns the plan back on;
+ * so is any card refund ([DEVOLUCION_EN_TARJETA]).
  */
-export function problemaDeBorrado(m: FilaDeMovimiento): string | null {
+export function problemaDeBorrado(m: FilaDeMovimiento, cuentas: Cuenta[]): string | null {
   if (devueltoDe(m) > 0) return 'Primero borra sus devoluciones'
   if (esDevolucion(m) && m.reversa?.diferida && m.monto === m.reversa.monto) {
     return 'Borra esta devolución desde el celular: también vuelve a activar las cuotas de la compra.'
   }
+  if (esDevolucion(m) && enTarjeta(m, cuentas)) return DEVOLUCION_EN_TARJETA
   return null
 }
