@@ -9,6 +9,7 @@ import { ElegirCuenta, Vista } from './piezas'
 import {
   camposDeFactura,
   cuentaSugerida,
+  descuentosDeLey,
   lineasDeNomina,
   netoDelComprobante,
   partesDeNomina,
@@ -25,20 +26,36 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 const enumerar = (partes: string[]) =>
   partes.length <= 1 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
 
-/** What a line's picker holds: `c:<category>` or `d:<debt>`, `''` when none. */
+/**
+ * What a line's picker holds: `c:<category>`, `d:<debt>`, `t:<account>`
+ * (the pension) or `x:` (taken off the salary), `''` when none.
+ */
 /** `Sueldo $2.771.600 · Bono $1.500.000`: each line by its category's leaf. */
 const detalleDe = (lineas: LineaDeNomina[], datos: DatosDeMovimientos) =>
   lineas.map((l) => `${hojaDe(rutaDeCategoria(l.categoriaId || null, datos.categorias).texto)} ${dinero(l.monto)}`).join(' · ')
 
-const valorDe = (l: LineaDeNomina) => (l.deudaId ? `d:${l.deudaId}` : l.categoriaId ? `c:${l.categoriaId}` : '')
+const valorDe = (l: LineaDeNomina) =>
+  l.deudaId
+    ? `d:${l.deudaId}`
+    : l.cuentaDestinoId
+      ? `t:${l.cuentaDestinoId}`
+      : l.descuentoDeLey
+        ? 'x:'
+        : l.categoriaId
+          ? `c:${l.categoriaId}`
+          : ''
+
+/** Accounts a deduction can move money to: live ones that are not a card or a loan. */
+const DESTINOS = new Set(['cash', 'debit', 'savings', 'wallet', 'investment'])
 
 /**
  * The review of a payslip (proposal 1, «Dos tablas y la barra del
  * neto»): the income and the deductions as the paper prints them, each
  * line with its category or the debt it pays, and a dark bar that keeps
- * the net in view. Saves through `registrar_nomina_de_factura`
- * (migration 0047), which splits each debt payment into capital and
- * interest; the client shows only the amounts.
+ * the net in view. Saves through `registrar_nomina_con_traslados`
+ * (migration 0055, over 0047), which splits each debt payment into
+ * capital and interest and writes the pension transfer; the client
+ * shows only the amounts. Health comes off the income, never spending.
  */
 export function RevisionDeNomina({
   lectura,
@@ -72,7 +89,7 @@ export function RevisionDeNomina({
   const [empleador, setEmpleador] = useState(campos.comercio ?? '')
   const [dia, setDia] = useState(campos.dia ?? diaDe(ahora()))
   const [cuentaId, setCuentaId] = useState(() => cuentaSugerida(lectura, datos.cuentas, 'income'))
-  const [lineas, setLineas] = useState(() => lineasDeNomina(lectura.items, datos.categorias, deudas))
+  const [lineas, setLineas] = useState(() => lineasDeNomina(lectura.items, datos.categorias, deudas, datos.cuentas))
   const [nota, setNota] = useState('')
   const { error, guardar } = useGuardarFactura(movimientos, setGuardando, alCerrar)
 
@@ -87,7 +104,10 @@ export function RevisionDeNomina({
   const diferencia = papel == null ? 0 : Math.round((neto - papel) * 100) / 100
   const deIngreso = lineas.filter((l) => l.signo === 'ingreso')
   const deDescuento = lineas.filter((l) => l.signo === 'descuento')
-  const gastos = deDescuento.filter((l) => !l.deudaId)
+  const gastos = deDescuento.filter((l) => !l.deudaId && !l.cuentaDestinoId && !l.descuentoDeLey)
+  const deLey = descuentosDeLey(lineas)
+  const traslados = deDescuento.filter((l) => l.cuentaDestinoId)
+  const destinos = datos.cuentas.filter((c) => c.viva && c.id !== cuentaId && DESTINOS.has(c.tipo))
   const abonos = [...new Set(deDescuento.filter((l) => l.deudaId).map((l) => l.deudaId))].map((id) => ({
     id,
     nombre: deudas.find((d) => d.id === id)?.nombre.trim() ?? '',
@@ -108,6 +128,7 @@ export function RevisionDeNomina({
     plural(1, 'ingreso', 'ingresos'),
     ...(gastos.length > 0 ? ['1 gasto'] : []),
     ...(abonos.length > 0 ? [plural(abonos.length, 'abono', 'abonos')] : []),
+    ...(traslados.length > 0 ? [plural(traslados.length, 'traslado', 'traslados')] : []),
   ])
 
   function cambiar(clave: string, cambio: (l: LineaDeNomina) => LineaDeNomina) {
@@ -118,7 +139,14 @@ export function RevisionDeNomina({
   function voltear(l: LineaDeNomina, signo: LineaDeNomina['signo']) {
     if (l.signo === signo) return
     const sirve = rutas[signo].some((r) => r.id === l.categoriaId)
-    cambiar(l.clave, (x) => ({ ...x, signo, categoriaId: sirve ? x.categoriaId : '', deudaId: '' }))
+    cambiar(l.clave, (x) => ({
+      ...x,
+      signo,
+      categoriaId: sirve ? x.categoriaId : '',
+      deudaId: '',
+      cuentaDestinoId: '',
+      descuentoDeLey: false,
+    }))
   }
 
   function elegir(l: LineaDeNomina, valor: string) {
@@ -127,12 +155,14 @@ export function RevisionDeNomina({
       ...x,
       categoriaId: valor.startsWith('c:') ? id : '',
       deudaId: valor.startsWith('d:') ? id : '',
+      cuentaDestinoId: valor.startsWith('t:') ? id : '',
+      descuentoDeLey: valor === 'x:',
     }))
   }
 
   async function registrar(guardarIgual: boolean) {
     if (motivo || !partes) return
-    await guardar('registrar_nomina_de_factura', {
+    await guardar('registrar_nomina_con_traslados', {
       p_household_id: datos.hogarId,
       p_receipt_id: reciboId,
       p_account_id: cuentaId,
@@ -143,6 +173,7 @@ export function RevisionDeNomina({
       p_ingresos: partes.ingresos,
       p_gastos: partes.gastos,
       p_abonos: partes.abonos,
+      p_traslados: partes.traslados,
       p_neto: neto,
       p_guardar_igual: guardarIgual,
       p_id: nuevoId,
@@ -177,6 +208,18 @@ export function RevisionDeNomina({
                   </option>
                 ))}
               </optgroup>
+              <optgroup label="Nómina">
+                <option value="x:">Descontado del sueldo</option>
+              </optgroup>
+              {destinos.length > 0 && (
+                <optgroup label="Cuentas">
+                  {destinos.map((c) => (
+                    <option key={c.id} value={`t:${c.id}`}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
               {deudas.length > 0 && (
                 <optgroup label="Deudas">
                   {deudas.map((d) => (
@@ -259,8 +302,11 @@ export function RevisionDeNomina({
               <span className="ing">
                 <b>Ingreso</b> en {cuenta}
               </span>
-              <b className="ing">{dinero(ingresos)}</b>
-              <small>{detalleDe(deIngreso, datos)}</small>
+              <b className="ing">{dinero(Math.round((ingresos - deLey) * 100) / 100)}</b>
+              <small>
+                {detalleDe(deIngreso, datos)}
+                {deLey > 0 && ` · menos ${dinero(deLey)} descontado del sueldo`}
+              </small>
             </div>
             {gastos.length > 0 && (
               <div className="mov num">
@@ -271,6 +317,15 @@ export function RevisionDeNomina({
                 <small>{detalleDe(gastos, datos)}</small>
               </div>
             )}
+            {traslados.map((l) => (
+              <div key={l.clave} className="mov num">
+                <span>
+                  <b>Traslado</b> a {datos.cuentas.find((c) => c.id === l.cuentaDestinoId)?.nombre ?? 'la cuenta'}
+                </span>
+                <b>{dinero(l.monto)}</b>
+                <small>{l.descripcion}</small>
+              </div>
+            ))}
             {abonos.map((a) => (
               <div key={a.id} className="mov num">
                 <span className="deu">
