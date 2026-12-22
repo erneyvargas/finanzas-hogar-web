@@ -150,6 +150,19 @@ export interface LineaDeNomina {
   categoriaId: string
   /** Only on deductions: the debt the line pays; `''` when none. */
   deudaId: string
+  /** Only on deductions: the account the line moves money to (the pension); `''` when none. */
+  cuentaDestinoId: string
+  /** Only on deductions: health and the like, which lower the income instead of being spending. */
+  descuentoDeLey: boolean
+}
+
+/** A deduction that already goes somewhere other than a category. */
+const conDestino = (l: LineaDeNomina) => !!l.deudaId || !!l.cuentaDestinoId || l.descuentoDeLey
+
+export interface TrasladoDeNomina {
+  account_id: string
+  amount: number
+  note: string | null
 }
 
 export interface AbonoDeNomina {
@@ -160,7 +173,8 @@ export interface AbonoDeNomina {
 /**
  * The deductions named like one of [deudas] pay it (the phone's
  * `sugerirDeudas`): same name ignoring case, accents and repeated
- * spaces. Only deductions nobody classified yet; the rest is kept.
+ * spaces. Even with a learned category: keeping it turned the
+ * installments into spending while the debt did not go down.
  */
 export function sugerirDeudas(lineas: LineaDeNomina[], deudas: DeudaAbierta[]): LineaDeNomina[] {
   const porNombre = new Map<string, string>()
@@ -169,9 +183,31 @@ export function sugerirDeudas(lineas: LineaDeNomina[], deudas: DeudaAbierta[]): 
     if (llave) porNombre.set(llave, d.id)
   }
   return lineas.map((l) => {
-    if (l.signo !== 'descuento' || l.categoriaId || l.deudaId) return l
+    if (l.signo !== 'descuento' || conDestino(l)) return l
     const id = porNombre.get(normalizarNombre(l.descripcion) ?? '')
-    return id ? { ...l, deudaId: id } : l
+    return id ? { ...l, deudaId: id, categoriaId: '' } : l
+  })
+}
+
+/**
+ * Health and pension out of the spending (the phone's
+ * `sugerirDescuentosDeNomina`). User request: «los gastos de salud y
+ * pension estos estan apareciendo en mi rubro». Health and the
+ * solidarity fund lower the income; the pension goes to the household's
+ * pension account, or lowers the income when there is none.
+ */
+export function sugerirDescuentosDeNomina(lineas: LineaDeNomina[], cuentas: Cuenta[]): LineaDeNomina[] {
+  const pension = cuentas.find((c) => c.viva && (normalizarNombre(c.nombre) ?? '').includes('pension'))?.id ?? ''
+  return lineas.map((l) => {
+    if (l.signo !== 'descuento' || conDestino(l)) return l
+    const nombre = normalizarNombre(l.descripcion) ?? ''
+    if (nombre.includes('salud') || nombre.includes('solidaridad')) {
+      return { ...l, categoriaId: '', descuentoDeLey: true }
+    }
+    if (nombre.includes('pension')) {
+      return pension ? { ...l, categoriaId: '', cuentaDestinoId: pension } : { ...l, categoriaId: '', descuentoDeLey: true }
+    }
+    return l
   })
 }
 
@@ -184,6 +220,7 @@ export function lineasDeNomina(
   items: ItemDeFactura[],
   categorias: CategoriaDeMovimiento[],
   deudas: DeudaAbierta[],
+  cuentas: Cuenta[] = [],
 ): LineaDeNomina[] {
   const lineas = items
     .filter((i) => (i.total ?? 0) > 0)
@@ -196,9 +233,11 @@ export function lineasDeNomina(
         signo: ingreso ? 'ingreso' : 'descuento',
         categoriaId: categoriaSugerida(i.categoriaSugerida, categorias, ingreso ? 'income' : 'expense'),
         deudaId: '',
+        cuentaDestinoId: '',
+        descuentoDeLey: false,
       }
     })
-  return sugerirDeudas(lineas, deudas)
+  return sugerirDescuentosDeNomina(sugerirDeudas(lineas, deudas), cuentas)
 }
 
 /** Income, deductions and their net, to the cent. */
@@ -216,22 +255,38 @@ export function netoDelComprobante(l: LecturaDeFactura): number | null {
   return numero(l.qr?.valorTotal) ?? numero(l.ocr?.total)
 }
 
+/** What the statutory deductions take off the income, to the cent. */
+export function descuentosDeLey(lineas: LineaDeNomina[]): number {
+  return sumaDe(lineas.filter((l) => l.signo === 'descuento' && l.descuentoDeLey).map((l) => l.monto))
+}
+
 /**
- * `p_ingresos`, `p_gastos` and `p_abonos` for `registrar_nomina_de_factura`
- * (migration 0047). `null` while a line has neither a category nor a
- * debt. Several lines of one debt stay apart: the server sums them.
+ * `p_ingresos`, `p_gastos`, `p_abonos` and `p_traslados` for
+ * `registrar_nomina_con_traslados` (migration 0055). `null` while a line
+ * has nowhere to go, or when the statutory deductions eat the largest
+ * income. Those deductions come off the largest income —the salary they
+ * are computed on— so the income is what the household really earned.
+ * Several lines of one debt stay apart: the server sums them.
  */
 export function partesDeNomina(
   lineas: LineaDeNomina[],
-): { ingresos: Parte[]; gastos: Parte[]; abonos: AbonoDeNomina[] } | null {
-  if (lineas.some((l) => !l.categoriaId && !(l.signo === 'descuento' && l.deudaId))) return null
+): { ingresos: Parte[]; gastos: Parte[]; abonos: AbonoDeNomina[]; traslados: TrasladoDeNomina[] } | null {
+  if (lineas.some((l) => !l.categoriaId && !(l.signo === 'descuento' && conDestino(l)))) return null
   const parte = (l: LineaDeNomina): Parte => ({ category_id: l.categoriaId, amount: l.monto, note: texto(l.descripcion) })
+  const deIngreso = lineas.filter((l) => l.signo === 'ingreso')
+  const deDescuento = lineas.filter((l) => l.signo === 'descuento')
+  const menos = aCentavos(descuentosDeLey(lineas))
+  const mayor = deIngreso.reduce<LineaDeNomina | null>((m, l) => (!m || l.monto > m.monto ? l : m), null)
+  if (menos > 0 && (!mayor || aCentavos(mayor.monto) <= menos)) return null
   return {
-    ingresos: lineas.filter((l) => l.signo === 'ingreso').map(parte),
-    gastos: lineas.filter((l) => l.signo === 'descuento' && !l.deudaId).map(parte),
-    abonos: lineas
-      .filter((l) => l.signo === 'descuento' && l.deudaId)
-      .map((l) => ({ debt_id: l.deudaId, amount: l.monto })),
+    ingresos: deIngreso.map((l) =>
+      l === mayor && menos > 0 ? { ...parte(l), amount: (aCentavos(l.monto) - menos) / 100 } : parte(l),
+    ),
+    gastos: deDescuento.filter((l) => !conDestino(l)).map(parte),
+    abonos: deDescuento.filter((l) => l.deudaId).map((l) => ({ debt_id: l.deudaId, amount: l.monto })),
+    traslados: deDescuento
+      .filter((l) => l.cuentaDestinoId)
+      .map((l) => ({ account_id: l.cuentaDestinoId, amount: l.monto, note: texto(l.descripcion) })),
   }
 }
 

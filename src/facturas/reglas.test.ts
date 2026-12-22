@@ -12,6 +12,7 @@ import {
   partesDe,
   partesDeNomina,
   sugerirDeudas,
+  sugerirDescuentosDeNomina,
   totalesDeNomina,
   type ItemDeFactura,
   type LineaDeNomina,
@@ -179,6 +180,8 @@ const linea = (cambios: Partial<LineaDeNomina>): LineaDeNomina => ({
   signo: 'descuento',
   categoriaId: '',
   deudaId: '',
+  cuentaDestinoId: '',
+  descuentoDeLey: false,
   ...cambios,
 })
 
@@ -201,9 +204,74 @@ describe('the lines of a payslip', () => {
       [],
     )
     expect(lineas).toEqual([
-      { clave: 'l1', descripcion: 'Salario', monto: 2771600, signo: 'ingreso', categoriaId: '', deudaId: '' },
-      { clave: 'l2', descripcion: 'Salud', monto: 110900, signo: 'descuento', categoriaId: 'salud', deudaId: '' },
+      { clave: 'l1', descripcion: 'Salario', monto: 2771600, signo: 'ingreso', categoriaId: '', deudaId: '', cuentaDestinoId: '', descuentoDeLey: false },
+      { clave: 'l2', descripcion: 'Salud', monto: 110900, signo: 'descuento', categoriaId: '', deudaId: '', cuentaDestinoId: '', descuentoDeLey: true },
     ])
+  })
+})
+
+describe('health and pension of a payslip are not spending', () => {
+  const cuenta = (id: string, nombre: string, tipo: string) => ({ id, nombre, tipo, viva: true })
+  const porvenir = cuenta('pen', 'Pensión obligatoria Porvenir', 'investment')
+  const nomina = cuenta('nom', 'Nomina Banco de Bogotá', 'debit')
+  const mct = () => [
+    linea({ clave: '1', descripcion: 'Salario', monto: 2771600, signo: 'ingreso', categoriaId: 'sueldo' }),
+    linea({ clave: '2', descripcion: 'Salud Empleado', monto: 110900, categoriaId: 'salud' }),
+    linea({ clave: '3', descripcion: 'Pensión Empleado', monto: 110900, categoriaId: 'salud' }),
+    linea({ clave: '4', descripcion: 'Fondo de Solidaridad', monto: 27725, categoriaId: 'salud' }),
+    linea({ clave: '5', descripcion: 'Coorserpark', monto: 14750, categoriaId: 'parqueo' }),
+  ]
+
+  it('takes health and the solidarity fund off the income', () => {
+    const l = sugerirDescuentosDeNomina(mct(), [nomina, porvenir])
+    expect(l[1]).toMatchObject({ descuentoDeLey: true, categoriaId: '' })
+    expect(l[3]).toMatchObject({ descuentoDeLey: true, categoriaId: '' })
+  })
+
+  it('sends the pension to the pension account', () => {
+    const l = sugerirDescuentosDeNomina(mct(), [nomina, porvenir])
+    expect(l[2]).toMatchObject({ cuentaDestinoId: 'pen', descuentoDeLey: false, categoriaId: '' })
+  })
+
+  it('without a pension account, the pension is taken off the income too', () => {
+    const l = sugerirDescuentosDeNomina(mct(), [nomina])
+    expect(l[2]).toMatchObject({ cuentaDestinoId: '', descuentoDeLey: true })
+  })
+
+  it('leaves the income and the other deductions alone', () => {
+    const l = sugerirDescuentosDeNomina(mct(), [nomina, porvenir])
+    expect(l[0]).toEqual(mct()[0])
+    expect(l[4]).toEqual(mct()[4])
+  })
+
+  it('lowers the largest income by the deductions and sends the transfers apart', () => {
+    const l = sugerirDescuentosDeNomina(
+      [
+        ...mct().slice(0, 1),
+        linea({ clave: '6', descripcion: 'Beneficio', monto: 1500000, signo: 'ingreso', categoriaId: 'bono' }),
+        ...mct().slice(1, 3),
+        mct()[4],
+      ],
+      [nomina, porvenir],
+    )
+    expect(partesDeNomina(l)).toEqual({
+      ingresos: [
+        { category_id: 'sueldo', amount: 2660700, note: 'Salario' },
+        { category_id: 'bono', amount: 1500000, note: 'Beneficio' },
+      ],
+      gastos: [{ category_id: 'parqueo', amount: 14750, note: 'Coorserpark' }],
+      abonos: [],
+      traslados: [{ account_id: 'pen', amount: 110900, note: 'Pensión Empleado' }],
+    })
+    expect(totalesDeNomina(l).neto).toBe(4035050)
+  })
+
+  it('has no lists when the deductions eat the whole salary', () => {
+    const l = [
+      linea({ clave: '1', descripcion: 'Salario', monto: 100, signo: 'ingreso', categoriaId: 'sueldo' }),
+      linea({ clave: '2', descripcion: 'Salud', monto: 100, descuentoDeLey: true }),
+    ]
+    expect(partesDeNomina(l)).toBeNull()
   })
 })
 
@@ -223,16 +291,20 @@ describe('suggesting the debt a deduction pays', () => {
     expect(l.deudaId).toBe('')
   })
 
-  it('never touches income lines or lines already classified', () => {
+  it('never touches income lines or lines that already pay a debt', () => {
     const lineas = sugerirDeudas(
       [
         linea({ clave: 'a', descripcion: 'Salud', signo: 'ingreso' }),
-        linea({ clave: 'b', descripcion: 'Salud', categoriaId: 'salud' }),
         linea({ clave: 'c', descripcion: 'Salud', deudaId: 'otra' }),
       ],
       deudas,
     )
-    expect(lineas.map((l) => l.deudaId)).toEqual(['', '', 'otra'])
+    expect(lineas.map((l) => l.deudaId)).toEqual(['', 'otra'])
+  })
+
+  it('takes a deduction with a learned category to its debt: else the installment is spending', () => {
+    const [l] = sugerirDeudas([linea({ descripcion: 'Libranza Colsubsidio', categoriaId: 'prestamos' })], deudas)
+    expect(l).toMatchObject({ deudaId: 'col', categoriaId: '' })
   })
 })
 
@@ -274,6 +346,7 @@ describe('the totals and the net of a payslip', () => {
         { debt_id: 'col', amount: 462562 },
         { debt_id: 'dav', amount: 132500 },
       ],
+      traslados: [],
     })
   })
 

@@ -13,6 +13,7 @@ const datos: DatosDeMovimientos = {
     { id: 'efe', nombre: 'Efectivo', tipo: 'cash', viva: true },
     { id: 'nequi', nombre: 'Nequi', tipo: 'wallet', viva: true },
     { id: 'aho', nombre: 'Ahorros', tipo: 'savings', viva: true },
+    { id: 'pen', nombre: 'Pensión obligatoria Porvenir', tipo: 'investment', viva: true },
   ],
   categorias: [
     { id: 'hogar', nombre: 'Hogar', tipo: 'expense', nivel: 'rubro', padreId: null, color: 'musgo', viva: true },
@@ -377,8 +378,6 @@ const nomina = (cambios: Partial<LecturaDeFactura> = {}): LecturaDeFactura => ({
 const deudasAbiertas = [
   { id: 'col', nombre: '  LIBRANZA  Colsubsídio', cuotasRestantes: 18 },
   { id: 'dav', nombre: 'Crédito Davivienda', cuotasRestantes: null },
-  // Named like a line that already has a category: it must not take it.
-  { id: 'salud-d', nombre: 'Salud empleado', cuotasRestantes: 3 },
 ]
 
 function nominas(lectura: LecturaDeFactura = nomina()): FuenteDeFacturas {
@@ -430,7 +429,9 @@ describe('registering a payslip from a receipt', () => {
     expect(within(colsubsidio).getByRole('option', { name: 'LIBRANZA Colsubsídio · quedan 18 cuotas' })).toBeInTheDocument()
     expect(within(colsubsidio).getByRole('option', { name: 'Crédito Davivienda' })).toBeInTheDocument()
     expect(categoriaDe('Libranzas Davivienda')).toHaveValue('')
-    expect(categoriaDe('Salud Empleado')).toHaveValue('c:salud')
+    // Health comes off the salary and the pension goes to its account: neither is spending.
+    expect(categoriaDe('Salud Empleado')).toHaveValue('x:')
+    expect(categoriaDe('Pensión Empleado')).toHaveValue('t:pen')
     // Income lines never offer debts.
     expect(within(categoriaDe('Salario')).queryByRole('option', { name: /Crédito Davivienda/ })).not.toBeInTheDocument()
   })
@@ -475,17 +476,17 @@ describe('registering a payslip from a receipt', () => {
     expect(guardarNomina()).toBeEnabled()
   })
 
-  it('saves the income, the deductions and the debt payments with the net', async () => {
+  it('saves the income without health, the spending, the debt payments and the pension transfer', async () => {
     const m = movimientos()
     const { f, alCerrar } = await revisarNomina(undefined, m)
     await userEvent.selectOptions(categoriaDe('Libranzas Davivienda'), 'd:dav')
-    expect(within(dialogo()).getByText('Se guardará: 1 ingreso, 1 gasto y 2 abonos')).toBeInTheDocument()
+    expect(within(dialogo()).getByText('Se guardará: 1 ingreso, 1 gasto, 2 abonos y 1 traslado')).toBeInTheDocument()
     expect(guardarNomina()).toHaveTextContent('Guardar nómina · neto $3.439.988')
 
     await userEvent.click(guardarNomina())
 
     const [funcion, params] = ejecutadoCon(m)
-    expect(funcion).toBe('registrar_nomina_de_factura')
+    expect(funcion).toBe('registrar_nomina_con_traslados')
     expect(params).toEqual({
       p_household_id: 'h1',
       p_receipt_id: (f.subir as ReturnType<typeof vi.fn>).mock.calls[0][0],
@@ -495,18 +496,15 @@ describe('registering a payslip from a receipt', () => {
       p_merchant_name: 'MCT S.A.S.',
       p_merchant_nit: '830004861',
       p_ingresos: [
-        { category_id: 'sueldo', amount: 2771600, note: 'Salario' },
+        { category_id: 'sueldo', amount: 2660700, note: 'Salario' },
         { category_id: 'bono', amount: 1500000, note: 'Beneficio Familia y Recreación' },
       ],
-      p_gastos: [
-        { category_id: 'salud', amount: 110900, note: 'Salud Empleado' },
-        { category_id: 'pension', amount: 110900, note: 'Pensión Empleado' },
-        { category_id: 'coop', amount: 14750, note: 'Coomerpark' },
-      ],
+      p_gastos: [{ category_id: 'coop', amount: 14750, note: 'Coomerpark' }],
       p_abonos: [
         { debt_id: 'col', amount: 462562 },
         { debt_id: 'dav', amount: 132500 },
       ],
+      p_traslados: [{ account_id: 'pen', amount: 110900, note: 'Pensión Empleado' }],
       p_neto: 3439988,
       p_guardar_igual: false,
       p_id: expect.any(String),
@@ -540,7 +538,7 @@ describe('registering a payslip from a receipt', () => {
     const aviso = await within(dialogo()).findByText('Ya hay un ingreso igual.')
     await userEvent.click(within(aviso.closest('[role=alert]') as HTMLElement).getByRole('button', { name: 'Guardar igual' }))
 
-    expect(ejecutadoCon(m, 1)[0]).toBe('registrar_nomina_de_factura')
+    expect(ejecutadoCon(m, 1)[0]).toBe('registrar_nomina_con_traslados')
     expect(ejecutadoCon(m, 1)[1].p_guardar_igual).toBe(true)
     expect(alCerrar).toHaveBeenCalledWith(true)
   })

@@ -5,7 +5,7 @@ import { todas } from '../tablero/datos'
 import { compraDe, hijasDe, SELECT_PARA_CORREGIR, traducirError, type DatosDeMovimientos, type EnlaceDeFactura, type FilaDeMovimiento, type FuncionDelServidor, type Tipo } from './reglas'
 
 /** What `ejecutar` can call: the movements' functions, plus the receipt ones (migrations 0046 and 0047). */
-export type FuncionQueSeEjecuta = FuncionDelServidor | 'registrar_movimiento_de_factura' | 'registrar_nomina_de_factura'
+export type FuncionQueSeEjecuta = FuncionDelServidor | 'registrar_movimiento_de_factura' | 'registrar_nomina_de_factura' | 'registrar_nomina_con_traslados'
 
 /**
  * Where the movements list and panel read and write; tests pass a fake.
